@@ -1,0 +1,419 @@
+{
+  "tuning_seeds": [
+    1,
+    2,
+    3
+  ],
+  "rows": [
+    {
+      "scenario": "sector_shock",
+      "seed": 1,
+      "gamma": 0.0,
+      "cov90": 0.8955466599949963,
+      "cov90_event": 0.8878868620618979,
+      "cov90_illiquid": 0.8902229845626072,
+      "median_width90": 39.19596044244062,
+      "unbounded_any_level": 0
+    },
+    {
+      "scenario": "sector_shock",
+      "seed": 1,
+      "gamma": 0.0005,
+      "cov90": 0.8995079643065632,
+      "cov90_event": 0.9081779053084649,
+      "cov90_illiquid": 0.8936535162950258,
+      "median_width90": 39.91741542169618,
+      "unbounded_any_level": 0
+    },
+    {
+      "scenario": "sector_shock",
+      "seed": 1,
+      "gamma": 0.001,
+      "cov90": 0.8994245684263198,
+      "cov90_event": 0.906538225046116,
+      "cov90_illiquid": 0.8953687821612349,
+      "median_width90": 39.74713316454921,
+      "unbounded_any_level": 1134
+    },
+    {
+      "scenario": "sector_shock",
+      "seed": 1,
+      "gamma": 0.002,
+      "cov90": 0.8992577766658327,
+      "cov90_event": 0.9053084648493543,
+      "cov90_illiquid": 0.8953687821612349,
+      "median_width90": 39.52893091062447,
+      "unbounded_any_level": 305
+    },
+    {
+      "scenario": "sector_shock",
+      "seed": 1,
+      "gamma": 0.005,
+      "cov90": 0.899382870486198,
+      "cov90_event": 0.9032588645214183,
+      "cov90_illiquid": 0.9005145797598628,
+      "median_width90": 39.27912568458021,
+      "unbounded_any_level": 1367
+    },
+    {
+      "scenario": "sector_shock",
+      "seed": 1,
+      "gamma": 0.01,
+      "cov90": 0.8993411725460763,
+      "cov90_event": 0.9014142242262759,
+      "cov90_illiquid": 0.9005145797598628,
+      "median_width90": 39.55522522050626,
+      "unbounded_any_level": 1766
+    },
+    {
+      "scenario": "sector_shock",
+      "seed": 2,
+      "gamma": 0.0,
+      "cov90": 0.8983765447055972,
+      "cov90_event": 0.8876751365471385,
+      "cov90_illiquid": 0.8859813084112149,
+      "median_width90": 38.31672138137765,
+      "unbounded_any_level": 0
+    },
+    {
+      "scenario": "sector_shock",
+      "seed": 2,
+      "gamma": 0.0005,
+      "cov90": 0.8984734674097408,
+      "cov90_event": 0.9002612206126811,
+      "cov90_illiquid": 0.8878504672897196,
+      "median_width90": 38.642036882499724,
+      "unbounded_any_level": 0
+    },
+    {
+      "scenario": "sector_shock",
+      "seed": 2,
+      "gamma": 0.001,
+      "cov90": 0.8983280833535255,
+      "cov90_event": 0.8995488007599145,
+      "cov90_illiquid": 0.8878504672897196,
+      "median_width90": 38.62166306696406,
+      "unbounded_any_level": 281
+    },
+    {
+      "scenario": "sector_shock",
+      "seed": 2,
+      "gamma": 0.002,
+      "cov90": 0.8984250060576691,
+      "cov90_event": 0.8981239610543814,
+      "cov90_illiquid": 0.8859813084112149,
+      "median_width90": 38.5466233821827,
+      "unbounded_any_level": 357
+    },
+    {
+      "scenario": "sector_shock",
+      "seed": 2,
+      "gamma": 0.005,
+      "cov90": 0.8989580809304579,
+      "cov90_event": 0.8976490144858703,
+      "cov90_illiquid": 0.8897196261682243,
+      "median_width90": 38.890869721097246,
+      "unbounded_any_level": 1588
+    },
+    {
+      "scenario": "sector_shock",
+      "seed": 2,
+      "gamma": 0.01,
+      "cov90": 0.89929731039496,
+      "cov90_event": 0.8974115412016148,
+      "cov90_illiquid": 0.8934579439252337,
+      "median_width90": 38.937036712328684,
+      "unbounded_any_level": 2007
+    },
+    {
+      "scenario": "sector_shock",
+      "seed": 3,
+      "gamma": 0.0,
+      "cov90": 0.8909304718506541,
+      "cov90_event": 0.8764591439688716,
+      "cov90_illiquid": 0.8831858407079646,
+      "median_width90": 38.55599869327074,
+      "unbounded_any_level": 0
+    },
+    {
+      "scenario": "sector_shock",
+      "seed": 3,
+      "gamma": 0.0005,
+      "cov90": 0.897741192611103,
+      "cov90_event": 0.8925097276264592,
+      "cov90_illiquid": 0.8902654867256637,
+      "median_width90": 39.97426130772218,
+      "unbounded_any_level": 0
+    },
+    {
+      "scenario": "sector_shock",
+      "seed": 3,
+      "gamma": 0.001,
+      "cov90": 0.898427164486256,
+      "cov90_event": 0.8946984435797666,
+      "cov90_illiquid": 0.8902654867256637,
+      "median_width90": 40.08795171337698,
+      "unbounded_any_level": 0
+    },
+    {
+      "scenario": "sector_shock",
+      "seed": 3,
+      "gamma": 0.002,
+      "cov90": 0.8989171443970797,
+      "cov90_event": 0.8966439688715954,
+      "cov90_illiquid": 0.8938053097345132,
+      "median_width90": 40.326235075706734,
+      "unbounded_any_level": 268
+    },
+    {
+      "scenario": "sector_shock",
+      "seed": 3,
+      "gamma": 0.005,
+      "cov90": 0.8993091283257386,
+      "cov90_event": 0.9002918287937743,
+      "cov90_illiquid": 0.8973451327433628,
+      "median_width90": 40.3929775010115,
+      "unbounded_any_level": 315
+    },
+    {
+      "scenario": "sector_shock",
+      "seed": 3,
+      "gamma": 0.01,
+      "cov90": 0.8995051202900681,
+      "cov90_event": 0.9010214007782101,
+      "cov90_illiquid": 0.9008849557522124,
+      "median_width90": 40.46705712819522,
+      "unbounded_any_level": 1302
+    },
+    {
+      "scenario": "combined_stress",
+      "seed": 1,
+      "gamma": 0.0,
+      "cov90": 0.8919681380683704,
+      "cov90_event": 0.8408473655621944,
+      "cov90_illiquid": 0.892226148409894,
+      "median_width90": 39.6577342972582,
+      "unbounded_any_level": 0
+    },
+    {
+      "scenario": "combined_stress",
+      "seed": 1,
+      "gamma": 0.0005,
+      "cov90": 0.8972784600066379,
+      "cov90_event": 0.8571428571428571,
+      "cov90_illiquid": 0.8957597173144877,
+      "median_width90": 40.98537502253255,
+      "unbounded_any_level": 0
+    },
+    {
+      "scenario": "combined_stress",
+      "seed": 1,
+      "gamma": 0.001,
+      "cov90": 0.8984400929306339,
+      "cov90_event": 0.8658337859858772,
+      "cov90_illiquid": 0.8975265017667845,
+      "median_width90": 41.44739101695788,
+      "unbounded_any_level": 0
+    },
+    {
+      "scenario": "combined_stress",
+      "seed": 1,
+      "gamma": 0.002,
+      "cov90": 0.8994357782940591,
+      "cov90_event": 0.8788701792504073,
+      "cov90_illiquid": 0.901060070671378,
+      "median_width90": 41.484548881916524,
+      "unbounded_any_level": 433
+    },
+    {
+      "scenario": "combined_stress",
+      "seed": 1,
+      "gamma": 0.005,
+      "cov90": 0.9002655160969134,
+      "cov90_event": 0.8902770233568713,
+      "cov90_illiquid": 0.9081272084805654,
+      "median_width90": 41.534072032178386,
+      "unbounded_any_level": 981
+    },
+    {
+      "scenario": "combined_stress",
+      "seed": 1,
+      "gamma": 0.01,
+      "cov90": 0.9002655160969134,
+      "cov90_event": 0.8935361216730038,
+      "cov90_illiquid": 0.911660777385159,
+      "median_width90": 41.47162373697617,
+      "unbounded_any_level": 342
+    },
+    {
+      "scenario": "combined_stress",
+      "seed": 2,
+      "gamma": 0.0,
+      "cov90": 0.8928997613365155,
+      "cov90_event": 0.8647058823529412,
+      "cov90_illiquid": 0.8824531516183987,
+      "median_width90": 39.919673650970054,
+      "unbounded_any_level": 0
+    },
+    {
+      "scenario": "combined_stress",
+      "seed": 2,
+      "gamma": 0.0005,
+      "cov90": 0.8983691328560064,
+      "cov90_event": 0.8849673202614379,
+      "cov90_illiquid": 0.8875638841567292,
+      "median_width90": 41.334822954060996,
+      "unbounded_any_level": 0
+    },
+    {
+      "scenario": "combined_stress",
+      "seed": 2,
+      "gamma": 0.001,
+      "cov90": 0.8994630071599046,
+      "cov90_event": 0.8947712418300654,
+      "cov90_illiquid": 0.8926746166950597,
+      "median_width90": 41.50262909783776,
+      "unbounded_any_level": 0
+    },
+    {
+      "scenario": "combined_stress",
+      "seed": 2,
+      "gamma": 0.002,
+      "cov90": 0.8999602227525855,
+      "cov90_event": 0.9013071895424837,
+      "cov90_illiquid": 0.8943781942078365,
+      "median_width90": 41.58663119521623,
+      "unbounded_any_level": 0
+    },
+    {
+      "scenario": "combined_stress",
+      "seed": 2,
+      "gamma": 0.005,
+      "cov90": 0.9003579952267303,
+      "cov90_event": 0.903921568627451,
+      "cov90_illiquid": 0.9028960817717206,
+      "median_width90": 41.392978407507826,
+      "unbounded_any_level": 259
+    },
+    {
+      "scenario": "combined_stress",
+      "seed": 2,
+      "gamma": 0.01,
+      "cov90": 0.9012529832935561,
+      "cov90_event": 0.9071895424836601,
+      "cov90_illiquid": 0.9080068143100511,
+      "median_width90": 41.76877364033339,
+      "unbounded_any_level": 698
+    },
+    {
+      "scenario": "combined_stress",
+      "seed": 3,
+      "gamma": 0.0,
+      "cov90": 0.8933398628795298,
+      "cov90_event": 0.8850340136054422,
+      "cov90_illiquid": 0.900709219858156,
+      "median_width90": 38.45301012057239,
+      "unbounded_any_level": 0
+    },
+    {
+      "scenario": "combined_stress",
+      "seed": 3,
+      "gamma": 0.0005,
+      "cov90": 0.8982370225269344,
+      "cov90_event": 0.8925170068027211,
+      "cov90_illiquid": 0.9024822695035462,
+      "median_width90": 39.35875280717359,
+      "unbounded_any_level": 0
+    },
+    {
+      "scenario": "combined_stress",
+      "seed": 3,
+      "gamma": 0.001,
+      "cov90": 0.8992164544564153,
+      "cov90_event": 0.8993197278911564,
+      "cov90_illiquid": 0.9042553191489362,
+      "median_width90": 39.72620092080341,
+      "unbounded_any_level": 0
+    },
+    {
+      "scenario": "combined_stress",
+      "seed": 3,
+      "gamma": 0.002,
+      "cov90": 0.9001958863858962,
+      "cov90_event": 0.9,
+      "cov90_illiquid": 0.9060283687943262,
+      "median_width90": 39.84521288883031,
+      "unbounded_any_level": 0
+    },
+    {
+      "scenario": "combined_stress",
+      "seed": 3,
+      "gamma": 0.005,
+      "cov90": 0.9003917727717924,
+      "cov90_event": 0.8972789115646258,
+      "cov90_illiquid": 0.9078014184397163,
+      "median_width90": 39.747872228038744,
+      "unbounded_any_level": 134
+    },
+    {
+      "scenario": "combined_stress",
+      "seed": 3,
+      "gamma": 0.01,
+      "cov90": 0.9003917727717924,
+      "cov90_event": 0.8972789115646258,
+      "cov90_illiquid": 0.9060283687943262,
+      "median_width90": 39.82630245071212,
+      "unbounded_any_level": 365
+    }
+  ],
+  "summary": {
+    "0.0": {
+      "cov90": 0.8938435731392772,
+      "cov90_event": 0.8737680673497477,
+      "cov90_illiquid": 0.8891297755947059,
+      "median_width90": 39.0165164309816,
+      "unbounded_any_level": 0.0,
+      "worst_abs_dev_event": 0.05915263443780561
+    },
+    "0.0005": {
+      "cov90": 0.8982678732861641,
+      "cov90_event": 0.8892626729591036,
+      "cov90_illiquid": 0.8929292235475286,
+      "median_width90": 40.03544406594753,
+      "unbounded_any_level": 0.0,
+      "worst_abs_dev_event": 0.04285714285714293
+    },
+    "0.001": {
+      "cov90": 0.8988832284688425,
+      "cov90_event": 0.8934517041821494,
+      "cov90_illiquid": 0.8946568622978998,
+      "median_width90": 40.18882816341488,
+      "unbounded_any_level": 235.83333333333334,
+      "worst_abs_dev_event": 0.03416621401412279
+    },
+    "0.002": {
+      "cov90": 0.8993653024255205,
+      "cov90_event": 0.8967089605947037,
+      "cov90_illiquid": 0.8961036723300838,
+      "median_width90": 40.21969705574616,
+      "unbounded_any_level": 227.16666666666666,
+      "worst_abs_dev_event": 0.021129820749592687
+    },
+    "0.005": {
+      "cov90": 0.8997775606396384,
+      "cov90_event": 0.8987795352250019,
+      "cov90_illiquid": 0.901067341227242,
+      "median_width90": 40.206315929068985,
+      "unbounded_any_level": 774.0,
+      "worst_abs_dev_event": 0.009722976643128711
+    },
+    "0.01": {
+      "cov90": 0.9000089792322276,
+      "cov90_event": 0.8996419569878985,
+      "cov90_illiquid": 0.9034255733211408,
+      "median_width90": 40.33766981484197,
+      "unbounded_any_level": 1080.0,
+      "worst_abs_dev_event": 0.007189542483660105
+    }
+  }
+}
