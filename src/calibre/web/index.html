@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CALIBRE · Illiquid Bond Valuation</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23123a5e'/%3E%3Cpath d='M7 22 Q16 4 25 22' stroke='%237fd1c7' stroke-width='3' fill='none'/%3E%3Ccircle cx='16' cy='13' r='2.6' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" class="brand-bg"/><path d="M7 22 Q16 4 25 22" class="brand-arc"/><circle cx="16" cy="13" r="2.6" class="brand-dot"/></svg>
+      <div>
+        <div class="brand-name">CALIBRE</div>
+        <div class="brand-sub">Conformal spread inference · illiquid fixed income</div>
+      </div>
+    </div>
+    <div class="status" id="status">
+      <span class="pill" id="pill-engine"><i class="dot"></i><span>connecting…</span></span>
+    </div>
+    <div class="actions">
+      <button class="btn ghost" id="btn-close" title="End of day: refit the matrix on today's prints and roll the valuation date">Close day</button>
+      <button class="btn" id="btn-retrain" title="Retrain point/scale models and recalibrate; atomic swap when done">Retrain model</button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-view="desk" class="active">Valuation Desk</button>
+    <button role="tab" data-view="pricer">Term-Sheet Pricer</button>
+    <button role="tab" data-view="lab">Calibration Lab</button>
+    <button role="tab" data-view="curve">Sovereign Curve</button>
+    <button role="tab" data-view="blotter">Trade Blotter</button>
+  </nav>
+
+  <main>
+    <div id="warming" class="warming hidden">
+      <div class="spinner"></div>
+      <h2>Building the engine</h2>
+      <p>Fitting daily NSS curves, replaying the trade tape walk-forward and calibrating the conformal layer. This takes under a minute.</p>
+    </div>
+
+    <!-- ===================== DESK ===================== -->
+    <section id="view-desk" class="view">
+      <div class="desk">
+        <aside class="panel universe">
+          <div class="panel-head">
+            <h3>Universe <span class="muted" id="u-count"></span></h3>
+            <input id="u-search" type="search" placeholder="Search bond / issuer…" aria-label="Search bonds">
+          </div>
+          <div class="filters">
+            <select id="f-sector" aria-label="Sector"><option value="">All sectors</option></select>
+            <select id="f-rating" aria-label="Rating band">
+              <option value="">All ratings</option><option>AAA/AA+</option><option>AA/AA-</option><option>A</option><option>BBB</option>
+            </select>
+            <select id="f-liq" aria-label="Liquidity">
+              <option value="">All liquidity</option><option value="liquid">Liquid</option><option value="semi">Semi-liquid</option><option value="illiquid">Illiquid</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table class="grid" id="u-table">
+              <thead><tr>
+                <th data-k="bond_id">Bond</th><th data-k="rating">Rtg</th><th data-k="ttm_years" class="num">TTM</th>
+                <th data-k="spread_bp" class="num">Spread</th><th>90% band</th><th data-k="days_since_last_print" class="num">Age</th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </aside>
+        <section class="panel detail" id="detail">
+          <div class="empty">Select a bond to see its calibrated valuation.</div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ===================== PRICER ===================== -->
+    <section id="view-pricer" class="view hidden">
+      <div class="pricer">
+        <form class="panel form" id="ts-form" autocomplete="off">
+          <h3>New issue / hypothetical bond</h3>
+          <p class="muted small">Price a bond with no trading history. Choose an existing issuer to borrow its peer information, or a sector and rating for a first-time issuer.</p>
+          <label>Issuer<select name="issuer_id" id="ts-issuer"><option value="">— first-time issuer —</option></select></label>
+          <div class="row2">
+            <label>Sector<select name="sector" id="ts-sector"></select></label>
+            <label>Rating<select name="rating" id="ts-rating"></select></label>
+          </div>
+          <div class="row2">
+            <label>Issue date<input type="date" name="issue_date" required></label>
+            <label>Maturity<input type="date" name="maturity_date" required></label>
+          </div>
+          <div class="row3">
+            <label>Coupon %<input type="number" name="coupon" step="0.01" min="0" max="49" value="8.50" required></label>
+            <label>Frequency<select name="freq"><option value="1">Annual</option><option value="2">Semi-annual</option><option value="4">Quarterly</option><option value="12">Monthly</option><option value="0">Zero coupon</option></select></label>
+            <label>Size (₹ cr)<input type="number" name="issue_size_cr" min="1" step="1" value="300" required></label>
+          </div>
+          <div class="row2">
+            <label>Day count<select name="day_count"><option>ACT/ACT-ISDA</option><option>ACT/365F</option><option>ACT/360</option><option>ACT/ACT-ICMA</option><option>30/360</option><option>30E/360</option></select></label>
+            <label>Seniority<select name="seniority"><option>SECURED</option><option selected>UNSECURED</option><option>SUBORDINATED</option></select></label>
+          </div>
+          <label>Staggered redemption <span class="muted small">(optional, e.g. <code>2029-06-30:50, 2030-06-30:50</code>)</span><input name="amortization" placeholder="date:percent, date:percent"></label>
+          <button class="btn" type="submit">Value term sheet</button>
+          <div class="error hidden" id="ts-error"></div>
+        </form>
+        <section class="panel detail" id="ts-result"><div class="empty">Fill in the term sheet and press <b>Value term sheet</b>.</div></section>
+      </div>
+    </section>
+
+    <!-- ===================== LAB ===================== -->
+    <section id="view-lab" class="view hidden">
+      <div class="lab-intro panel">
+        <div>
+          <h3>Is the uncertainty honest?</h3>
+          <p class="muted">Every interval below was issued <b>before</b> the print it is scored against (prequential, walk-forward). No ground truth is used: this is exactly the monitoring a production desk can run.</p>
+        </div>
+        <div class="kpis" id="lab-kpis"></div>
+      </div>
+      <div class="lab-grid">
+        <div class="panel"><h4>Reliability diagram</h4><p class="muted small">Empirical vs nominal coverage. On the diagonal = calibrated.</p><div id="ch-reliability" class="chart"></div></div>
+        <div class="panel"><h4>Rolling 20-day coverage · 90% level</h4><p class="muted small">ACI keeps coverage on target through regime breaks; static calibration drifts.</p><div id="ch-rolling" class="chart"></div></div>
+        <div class="panel"><h4>ACI working miscoverage α · 90% level</h4><p class="muted small">One online tracker per liquidity bucket (nominal 0.10).</p><div id="ch-alpha" class="chart"></div></div>
+        <div class="panel"><h4>Coverage by liquidity bucket</h4><p class="muted small">Mondrian calibration targets each bucket separately.</p><div id="ch-liq" class="chart"></div></div>
+        <div class="panel"><h4>Conformal p-value histogram</h4><p class="muted small">Flat ≈ calibrated across the whole predictive distribution.</p><div id="ch-pval" class="chart"></div></div>
+        <div class="panel wide"><h4>Method comparison</h4><div id="tbl-methods"></div></div>
+        <div class="panel wide"><h4>Live session monitor</h4><div id="live-monitor" class="muted">No prints ingested in this session yet.</div></div>
+      </div>
+    </section>
+
+    <!-- ===================== CURVE ===================== -->
+    <section id="view-curve" class="view hidden">
+      <div class="lab-grid">
+        <div class="panel wide"><h4>G-sec zero curve (Nelson–Siegel–Svensson)</h4><p class="muted small" id="curve-meta"></p><div id="ch-curve" class="chart tall"></div></div>
+        <div class="panel"><h4>Fitted parameters</h4><div id="curve-params"></div></div>
+      </div>
+    </section>
+
+    <!-- ===================== BLOTTER ===================== -->
+    <section id="view-blotter" class="view hidden">
+      <div class="pricer">
+        <form class="panel form" id="tr-form" autocomplete="off">
+          <h3>Ingest a print</h3>
+          <p class="muted small">The print is scored against the interval issued <i>before</i> it (prequential), screened by the fat-finger filter, then folded into state and online calibration.</p>
+          <label>Bond<input name="bond_id" list="bond-list" required placeholder="SIM0001B02"></label>
+          <datalist id="bond-list"></datalist>
+          <div class="row2">
+            <label>Clean price<input type="number" name="clean_price" step="0.0001" min="0.0001" required></label>
+            <label>Size (₹ cr)<input type="number" name="size_cr" step="0.01" min="0.01" value="5"></label>
+          </div>
+          <button class="btn" type="submit">Submit print</button>
+          <div class="error hidden" id="tr-error"></div>
+        </form>
+        <section class="panel">
+          <h3>Session blotter</h3>
+          <table class="grid" id="blotter"><thead><tr><th>Seq</th><th>Bond</th><th class="num">Price</th><th class="num">Obs bp</th><th class="num">Pred bp</th><th>90% band</th><th>Covered</th><th>Filter</th></tr></thead><tbody></tbody></table>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>
