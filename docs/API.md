@@ -27,7 +27,7 @@ Conventions:
 `status` is one of `warming`, `ok` or `failed`. This endpoint never returns 503.
 
 ### `GET /model`
-Returns the snapshot version, training and calibration windows, calibration score counts per liquidity bucket, ACI working α per bucket and level, retrain status, number of live prints ingested, and universe size.
+Returns the snapshot version, training and calibration windows, calibration score counts per calibration cell (rating band × liquidity, e.g. `"BBB / illiquid"`), ACI working α per cell and level, retrain status, number of live prints ingested, and universe size.
 
 ### `GET /monitoring`
 Truth-free calibration monitoring:
@@ -45,27 +45,113 @@ Every live bond with its point spread, 90% interval, liquidity bucket and days s
 ### `GET /bonds/{bond_id}/valuation?cashflows=true`
 ```json
 {
-  "bond_id": "SIM0001B01", "issuer_name": "MFG Issuer 001", "sector": "MFG", "rating": "A-",
-  "as_of": "2025-12-19", "settlement": "2025-12-22", "curve_date": "2025-12-18",
-  "state_seq": 0, "model_version": "2025-12-05.8a756fe5",
-  "point": {"spread_bp": 425.5, "clean_price": 99.9657, "dirty_price": 102.2403, "accrued": 2.2747,
-            "ytm_pct": 10.266, "modified_duration": 0.724, "convexity": 0.72, "dv01": 0.0074,
-            "cs01": 0.0076, "spread_duration": 0.74},
-  "intervals": [
-    {"level": 0.9, "spread_bp": [371.6, 479.4], "clean_price": [99.559, 100.374],
-     "ytm_pct": [9.717, 10.817], "unbounded": false}
-  ],
-  "uncertainty": {"sigma_bp": 25.2, "method": "calibre", "calibration_group": "illiquid",
-                  "group_scores": 113, "pooled_scores": 4000, "working_alpha": {"0.9": 0.0886}},
-  "decomposition": {"matrix_bp": 432.1, "model_adjustment_bp": -6.7, "carry_forward_bp": 409.9},
-  "diagnostics": {"liquidity_bucket": "illiquid", "days_since_last_print": 151,
-                  "last_print_residual_bp": -22.2, "issuer_peer_effect_bp": -0.4,
-                  "issuer_peer_weight": 10.82, "decayed_print_count": 0.01,
-                  "notch_change_since_last_print": 0, "out_of_domain": []},
-  "cashflows": [{"date": "2026-01-02", "amount": 2.5836, "time_years": 0.030}]
+ "bond_id": "SIM0001B01",
+ "issuer_id": "ISS0001",
+ "issuer_name": "MFG Issuer 001",
+ "sector": "MFG",
+ "seniority": "UNSECURED",
+ "coupon": 0.1025,
+ "freq": 4,
+ "day_count": "ACT/ACT-ISDA",
+ "maturity_date": "2026-10-02",
+ "issue_size_cr": 29.7,
+ "amortizing": false,
+ "rating": "A-",
+ "as_of": "2025-12-19",
+ "settlement": "2025-12-22",
+ "curve_date": "2025-12-18",
+ "state_seq": 0,
+ "model_version": "2025-12-05.27b970cf",
+ "point": {
+  "spread_bp": 423.7546,
+  "clean_price": 99.9788,
+  "dirty_price": 102.2534,
+  "accrued": 2.2747,
+  "ytm_pct": 10.2486,
+  "modified_duration": 0.7245,
+  "convexity": 0.7208,
+  "dv01": 0.0074,
+  "cs01": 0.0076,
+  "spread_duration": 0.7387
+ },
+ "intervals": [
+  {
+   "level": 0.9,
+   "spread_bp": [
+    369.016,
+    478.4933
+   ],
+   "clean_price": [
+    99.5662,
+    100.3931
+   ],
+   "ytm_pct": [
+    9.6908,
+    10.807
+   ],
+   "unbounded": false
+  },
+  {
+   "level": 0.99,
+   "spread_bp": [
+    314.1425,
+    533.3668
+   ],
+   "clean_price": [
+    99.1543,
+    100.8102
+   ],
+   "ytm_pct": [
+    9.1325,
+    11.3677
+   ],
+   "unbounded": false
+  }
+ ],
+ "uncertainty": {
+  "sigma_bp": 25.2445,
+  "method": "calibre",
+  "calibration_group": "illiquid",
+  "group_scores": 113,
+  "pooled_scores": 4000,
+  "working_alpha": {
+   "0.5": 0.455,
+   "0.8": 0.1803,
+   "0.9": 0.0886,
+   "0.95": 0.0386,
+   "0.99": 0.0079
+  }
+ },
+ "decomposition": {
+  "matrix_bp": 432.1437,
+  "model_adjustment_bp": -8.389,
+  "carry_forward_bp": 409.9393
+ },
+ "diagnostics": {
+  "liquidity_bucket": "illiquid",
+  "days_since_last_print": 151.0,
+  "last_print_residual_bp": -22.2043,
+  "issuer_peer_effect_bp": -0.3821,
+  "issuer_peer_weight": 10.8174,
+  "decayed_print_count": 0.0053,
+  "notch_change_since_last_print": 0.0,
+  "out_of_domain": []
+ },
+ "cashflows": [
+  {
+   "date": "2026-01-02",
+   "amount": 2.5836,
+   "time_years": 0.0301
+  },
+  {
+   "date": "2026-04-02",
+   "amount": 2.5274,
+   "time_years": 0.2767
+  }
+ ]
 }
 ```
-(`intervals` lists all five levels; one is shown here. The values are illustrative output from the sample market.)
+Verbatim response from `calibre serve` (seed 7, `sector_shock`), with floats rounded to 4 dp and truncated to the 90%/99% levels and the first two cash flows for brevity; the full response lists all five levels and every remaining cash flow.
 
 ### `POST /valuations`
 ```json
@@ -99,7 +185,7 @@ Each print is handled in four steps:
 1. The observed spread is computed against the current curve.
 2. The print is **scored against the interval issued before it** (`covered`).
 3. It is screened by the fat-finger filter (`accepted`).
-4. If accepted, it updates the bond's carry, the issuer peer statistics, the calibration buffer and the per-group ACI.
+4. If accepted, it updates the bond's carry, the issuer peer statistics, the calibration buffer and the ACI tracker of its calibration cell.
 
 Returns `observed_spread_bp`, `predicted_spread_bp`, `interval_90_bp`, `covered` per level, `accepted`, `liquidity_bucket` and the new `state_seq`.
 

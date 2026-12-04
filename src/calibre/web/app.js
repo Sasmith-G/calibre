@@ -205,7 +205,9 @@ async function initPricer() {
   $("#ts-sector").innerHTML = SECTORS.map((s) => `<option>${s}</option>`).join("");
   $("#ts-rating").innerHTML = RATINGS.map((r) => `<option ${r === "A" ? "selected" : ""}>${r}</option>`).join("");
   const asOf = new Date(state.model.as_of + "T00:00:00");
-  const iso = (d) => d.toISOString().slice(0, 10);
+  // Local-component formatting: toISOString() converts to UTC and shifts the date
+  // back a day east of Greenwich (e.g. IST, UTC+5:30).
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const f = $("#ts-form");
   f.issue_date.value = iso(asOf);
   const mat = new Date(asOf); mat.setFullYear(mat.getFullYear() + 5); f.maturity_date.value = iso(mat);
@@ -270,9 +272,9 @@ async function renderLab() {
   const av = Object.values(bt.aci_alpha_90).flat().filter((v) => v !== null);
   const h = frame(al, { width: 420, height: 260, x: [0, days.length - 1], y: [Math.min(0.05, ...av), Math.max(0.15, ...av)], xTicks: niceTicks(0, days.length - 1, 4).map(Math.round), xFmt: (i) => (days[i] || "").slice(0, 7), yFmt: (v) => v.toFixed(2) });
   hline(h, 0.1, { color: pal[3] });
-  const liqC = { liquid: pal[0], semi: pal[1], illiquid: pal[2] };
-  for (const [k, arr] of Object.entries(bt.aci_alpha_90)) line(h, idx.map((i) => [i, arr[i]]), { color: liqC[k], width: 1.8 });
-  legend(al, Object.keys(bt.aci_alpha_90).map((k) => [liqC[k], k]));
+  const bandKeys = Object.keys(bt.aci_alpha_90);
+  bandKeys.forEach((k, i) => line(h, idx.map((d) => [d, bt.aci_alpha_90[k][d]]), { color: pal[i % pal.length], width: 1.8 }));
+  legend(al, bandKeys.map((k, i) => [pal[i % pal.length], k]));
 
   // by liquidity
   const lq = $("#ch-liq");

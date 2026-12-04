@@ -32,10 +32,25 @@ FEATURES = (
 CATEGORICAL = ("sector", "seniority")
 LIQ_BUCKETS = ("liquid", "semi", "illiquid")
 _BAND_EDGES = np.array([2, 4, 7, N_NOTCHES])  # AAA/AA+ | AA/AA- | A | BBB
+BAND_LABELS = ("AAA/AA+", "AA/AA-", "A", "BBB")
+
+# Calibration cells: rating band x liquidity bucket, with the rating band as the
+# parent group (hierarchical Mondrian: cell -> band -> pooled).
+N_CALIB_GROUPS = len(BAND_LABELS) * len(LIQ_BUCKETS)
+_PARENT_BASE = 1000
+CALIB_PARENTS = tuple((g, _PARENT_BASE + g // len(LIQ_BUCKETS)) for g in range(N_CALIB_GROUPS))
 
 
 def band_of_notch(notch: np.ndarray) -> np.ndarray:
     return np.searchsorted(_BAND_EDGES, np.asarray(notch), side="left")
+
+
+def calib_group(notch: np.ndarray, liq_bucket: np.ndarray) -> np.ndarray:
+    return band_of_notch(notch) * len(LIQ_BUCKETS) + np.asarray(liq_bucket)
+
+
+def calib_group_label(g: int) -> str:
+    return f"{BAND_LABELS[g // len(LIQ_BUCKETS)]} / {LIQ_BUCKETS[g % len(LIQ_BUCKETS)]}"
 
 
 @dataclass(frozen=True)
@@ -45,9 +60,11 @@ class FeatureBlock:
     carry: np.ndarray  # classic "last print + market move" estimate (bp)
     liq_bucket: np.ndarray  # index into LIQ_BUCKETS
     age: np.ndarray
+    group: np.ndarray  # calibration cell (rating band x liquidity)
 
     def take(self, idx) -> "FeatureBlock":
-        return FeatureBlock(self.X[idx], self.matrix[idx], self.carry[idx], self.liq_bucket[idx], self.age[idx])
+        return FeatureBlock(self.X[idx], self.matrix[idx], self.carry[idx], self.liq_bucket[idx], self.age[idx],
+                            self.group[idx])
 
 
 def _decay(val, day, now, hl):
@@ -97,7 +114,6 @@ class MarketState:
         action effective by ``now`` (-1 if none).
         """
         cfg = self.cfg
-        n = st.n
         design = matrix_design(st)
         matrix = matrix_level(design, self.theta)
         b = st.bond_idx
@@ -129,7 +145,9 @@ class MarketState:
         ])
         carry = matrix + np.where(has, carry_resid, np.where(np.isfinite(peer), peer, 0.0))
         liq = np.where(~has, 2, np.where(age <= cfg.liquid_max_age, 0, np.where(age <= cfg.semi_max_age, 1, 2)))
-        return FeatureBlock(X=X, matrix=matrix, carry=carry, liq_bucket=liq.astype(np.int64), age=age)
+        liq = liq.astype(np.int64)
+        return FeatureBlock(X=X, matrix=matrix, carry=carry, liq_bucket=liq, age=age,
+                            group=calib_group(st.notch, liq))
 
     # ------------------------------------------------------------------ print filter
     def screen(self, st: StaticRows, fb: FeatureBlock, y: np.ndarray, solvable: np.ndarray, now: int) -> np.ndarray:

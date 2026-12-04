@@ -63,23 +63,30 @@ def conformal_quantile(sorted_scores: np.ndarray, alpha: float) -> float:
 
 @dataclass(frozen=True)
 class ScoreBuffer:
-    """FIFO buffers of calibration scores, pooled and per group (immutable)."""
+    """FIFO buffers of calibration scores, pooled and per group (immutable).
+
+    ``parents`` optionally maps a group id to a coarser parent group id; every
+    score is then also filed under its parent, and look-ups fall back
+    group -> parent -> pooled (hierarchical Mondrian).
+    """
 
     capacity: int
     min_group_size: int
     pooled: np.ndarray = field(default_factory=lambda: np.zeros(0))
     groups: tuple[tuple[int, np.ndarray], ...] = ()
+    parents: tuple[tuple[int, int], ...] = ()
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "_sorted_pooled", np.sort(self.pooled))
         object.__setattr__(self, "_sorted_groups", {g: np.sort(a) for g, a in self.groups})
         object.__setattr__(self, "_group_raw", dict(self.groups))
+        object.__setattr__(self, "_parent", dict(self.parents))
         for a in (self.pooled, *(a for _, a in self.groups)):
             a.setflags(write=False)
 
     @classmethod
-    def from_scores(cls, scores, groups, capacity: int, min_group_size: int) -> "ScoreBuffer":
-        return cls(capacity, min_group_size).appended(scores, groups)
+    def from_scores(cls, scores, groups, capacity: int, min_group_size: int, parents=()) -> "ScoreBuffer":
+        return cls(capacity, min_group_size, parents=tuple(parents)).appended(scores, groups)
 
     def n(self, group: int | None = None) -> int:
         if group is None:
@@ -90,18 +97,32 @@ class ScoreBuffer:
     def sorted_pooled(self) -> np.ndarray:
         return self._sorted_pooled
 
-    def sorted_for(self, group: int, mondrian: bool) -> np.ndarray:
+    def _chain_ids(self, group: int) -> list[int]:
+        ids = [group]
+        if group in self._parent:
+            ids.append(self._parent[group])
+        return ids
+
+    def chain_for(self, group: int, mondrian: bool) -> list[np.ndarray]:
+        """Sorted score arrays to try, most specific first; pooled always last."""
+        out = []
         if mondrian:
-            g = self._sorted_groups.get(group)
-            if g is not None and g.shape[0] >= self.min_group_size:
-                return g
-        return self._sorted_pooled
+            for gid in self._chain_ids(group):
+                a = self._sorted_groups.get(gid)
+                if a is not None and a.shape[0] >= self.min_group_size:
+                    out.append(a)
+        out.append(self._sorted_pooled)
+        return out
+
+    def sorted_for(self, group: int, mondrian: bool) -> np.ndarray:
+        return self.chain_for(group, mondrian)[0]
 
     def raw_for(self, group: int, mondrian: bool) -> np.ndarray:
         if mondrian:
-            g = self._group_raw.get(group)
-            if g is not None and g.shape[0] >= self.min_group_size:
-                return g
+            for gid in self._chain_ids(group):
+                a = self._group_raw.get(gid)
+                if a is not None and a.shape[0] >= self.min_group_size:
+                    return a
         return self.pooled
 
     def appended(self, scores, groups) -> "ScoreBuffer":
@@ -112,9 +133,11 @@ class ScoreBuffer:
         pooled = np.concatenate([self.pooled, scores])[-self.capacity :]
         gd = {g: a for g, a in self.groups}
         for g in np.unique(groups):
-            gd[int(g)] = np.concatenate([gd.get(int(g), np.zeros(0)), scores[groups == g]])[-self.capacity :]
+            sel = scores[groups == g]
+            for gid in self._chain_ids(int(g)):  # file under the cell and its parent
+                gd[gid] = np.concatenate([gd.get(gid, np.zeros(0)), sel])[-self.capacity :]
         return ScoreBuffer(self.capacity, self.min_group_size, pooled.copy(),
-                           tuple(sorted((g, a.copy()) for g, a in gd.items())))
+                           tuple(sorted((g, a.copy()) for g, a in gd.items())), self.parents)
 
     def p_values(self, scores: np.ndarray, groups: np.ndarray, mondrian: bool) -> np.ndarray:
         """Conformal p-values (#{s_i >= s} + 1) / (n + 1); super-uniform under exchangeability."""
@@ -197,9 +220,9 @@ class MethodState:
 
     @classmethod
     def initial(cls, method: IntervalMethod, levels, residuals, sigma, groups, capacity, min_group,
-                n_groups: int) -> "MethodState":
+                n_groups: int, parents=()) -> "MethodState":
         scores = cls._scores_static(method, residuals, sigma)
-        buf = ScoreBuffer.from_scores(scores, groups, capacity, min_group)
+        buf = ScoreBuffer.from_scores(scores, groups, capacity, min_group, parents)
         G = n_groups if method.mondrian else 1
         alpha = np.tile(1.0 - np.asarray(levels, dtype=np.float64), (G, 1))
         return cls(method, tuple(levels), buf, alpha)
@@ -224,17 +247,19 @@ class MethodState:
                 sd = float(np.std(raw)) if raw.shape[0] > 1 else math.inf
                 qs = [sd * float(norm.ppf(1 - a / 2)) if 0 < a < 1 else (math.inf if a <= 0 else 0.0) for a in alpha]
             else:
-                ref = self.buffer.sorted_for(int(g), self.method.mondrian)
-                pooled = self.buffer.sorted_pooled
+                chain = self.buffer.chain_for(int(g), self.method.mondrian)
                 qs = []
                 for a in alpha:
-                    qv = conformal_quantile(ref, float(a))
                     # Hierarchical fallback per level: a group with n scores cannot
-                    # certify a level with a < 1/(n+1); use the (valid, marginal)
-                    # pooled quantile there instead of an unbounded interval. Only
-                    # a <= 0 - where ACI theory demands the full line - stays unbounded.
-                    if math.isinf(qv) and a > 0 and ref is not pooled:
-                        qv = conformal_quantile(pooled, float(a))
+                    # certify a level with a < 1/(n+1); walk cell -> parent -> pooled
+                    # (each valid, progressively more marginal) instead of returning an
+                    # unbounded interval. Only a <= 0 - where ACI theory demands the
+                    # full line - stays unbounded.
+                    qv = math.inf
+                    for ref in chain:
+                        qv = conformal_quantile(ref, float(a))
+                        if not math.isinf(qv) or a <= 0:
+                            break
                     qs.append(qv)
             q[m] = np.maximum.accumulate(np.array(qs))  # nesting: wider level never narrower
         scale = sigma[:, None] if self.method.normalized else np.ones((n, 1))

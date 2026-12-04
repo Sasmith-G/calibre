@@ -5,8 +5,8 @@
 CALIBRE prices corporate bonds that rarely or never trade. For every bond it returns a fair **Z-spread, clean and dirty price and yield**, together with **prediction intervals at 50/80/90/95/99%**:
 
 - **finite-sample valid:** split conformal, with no distributional assumption
-- **difficulty-adaptive:** normalised scores, and separate calibration per liquidity bucket (Mondrian)
-- **robust to regime shifts:** per-group Adaptive Conformal Inference, with a deterministic long-run bound
+- **difficulty-adaptive:** normalised scores, and hierarchical Mondrian calibration per rating band × liquidity cell
+- **robust to regime shifts:** per-cell Adaptive Conformal Inference, with a deterministic long-run bound
 
 Spread intervals map to price and yield intervals with **exactly** the same coverage, because price is strictly monotone in spread.
 
@@ -62,7 +62,7 @@ Local (no Docker, Python 3.11): `make local-install && make local-run`.
   G-sec quotes         SEBI following/preceding)            fused notch penalty)                 single-flight retrain
   prints             vectorised Newton+bisection          as-of features (carry, issuer EB)      FastAPI + web UI
                      NSS curve (multi-start/warm)         GBM residual + cross-fit scale
-                                                          Mondrian conformal + per-group ACI
+                                                          hierarchical Mondrian conformal + per-cell ACI
                                        evaluation: walk-forward vs truth · prequential (truth-free)
 ```
 
@@ -98,7 +98,7 @@ Details, diagrams and the maths are in **[docs/ARCHITECTURE.md](docs/ARCHITECTUR
 |---|---|
 | **Valuation Desk** | Searchable universe with 90% bands and staleness. Per-bond view: nested interval ladder (spread / price / yield), estimate decomposition, risk (duration, convexity, DV01, CS01), evidence, applicability warnings, cash flows, and "record a print" |
 | **Term-Sheet Pricer** | Value a new issue or hypothetical bond (incl. amortisation) for an existing or first-time issuer |
-| **Calibration Lab** | Reliability diagram, rolling coverage through the regime break, ACI α per bucket, coverage by liquidity, p-value histogram, method comparison, live session monitor |
+| **Calibration Lab** | Reliability diagram, rolling coverage through the regime break, ACI α per rating band, coverage by liquidity, p-value histogram, method comparison, live session monitor |
 | **Sovereign Curve** | Fitted NSS zero curve against benchmark yields |
 | **Trade Blotter** | Ingest prints; see each one scored against the interval issued *before* it |
 

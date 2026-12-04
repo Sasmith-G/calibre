@@ -11,7 +11,7 @@ import numpy as np
 
 from ..inference.conformal import METHODS, PRIMARY_METHOD
 from ..inference.pipeline import PipelineResult
-from ..inference.state import LIQ_BUCKETS
+from ..inference.state import BAND_LABELS, LIQ_BUCKETS
 
 __all__ = ["prequential_report"]
 
@@ -48,9 +48,14 @@ def prequential_report(res: PipelineResult) -> dict:
             r = np.where(roll_c > 30, roll_s / roll_c, np.nan)
         out["daily"][name] = [None if not np.isfinite(v) else round(float(v), 4) for v in r]
     out["days"] = [str(d) for d in res.days]
-    ap = res.alpha_path[PRIMARY_METHOD][:, :, j]
-    out["aci_alpha_90"] = {lab: [None if not np.isfinite(v) else round(float(v), 5) for v in ap[:, g]]
-                           for g, lab in enumerate(LIQ_BUCKETS)}
+    # one ACI tracker per (rating band x liquidity) cell; summarise per rating band
+    ap = res.alpha_path[PRIMARY_METHOD][:, :, j].reshape(res.days.shape[0], len(BAND_LABELS), len(LIQ_BUCKETS))
+    fin = np.isfinite(ap)
+    cnt = fin.sum(axis=2)
+    with np.errstate(invalid="ignore", divide="ignore"):  # explicit masked mean: no empty-slice warnings
+        band_mean = np.where(cnt > 0, np.where(fin, ap, 0.0).sum(axis=2) / cnt, np.nan)
+    out["aci_alpha_90"] = {lab: [None if not np.isfinite(v) else round(float(v), 5) for v in band_mean[:, b]]
+                           for b, lab in enumerate(BAND_LABELS)}
     p = res.pvalue[m]
     p = p[np.isfinite(p)]
     out["pvalue_hist"] = (np.histogram(p, bins=10, range=(0, 1))[0] / max(p.size, 1)).round(4).tolist()

@@ -9,7 +9,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-import pandas as pd
 
 from ..market.data import MarketData
 from ..market.reference import NOTCH, SECTOR_CODE, SENIORITY_CODE
@@ -150,12 +149,6 @@ class CurveBook:
             raise KeyError(f"no sovereign curve available on or before {date}")
         return k
 
-    def params_for(self, dates) -> np.ndarray:
-        idx = np.searchsorted(self.days, np.asarray(dates, dtype="datetime64[D]"), side="right") - 1
-        if np.any(idx < 0):
-            raise KeyError("valuation date precedes the first sovereign curve")
-        return self.params[idx]
-
     @classmethod
     def fit(cls, data: MarketData) -> "CurveBook":
         bench = data.benchmark_bonds()
@@ -211,7 +204,3 @@ class TradeObservations:
             trade_id=t["trade_id"].to_numpy(), day_idx=day_idx, bond_idx=bond_idx,
             spread_bp=s_bp, solvable=ok, size_cr=t["size_cr"].to_numpy(dtype=np.float64), settle=settle,
         )
-
-
-def frame_dates(series: pd.Series) -> np.ndarray:
-    return np.array([np.datetime64(d) for d in series], dtype="datetime64[D]")

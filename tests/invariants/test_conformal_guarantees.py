@@ -125,6 +125,23 @@ def test_mondrian_falls_back_to_pooled_for_small_groups():
     assert buf.sorted_for(0, mondrian=True).max() == 1.0  # own group (n=500)
 
 
+def test_hierarchical_mondrian_falls_back_cell_then_parent_then_pooled():
+    # cells 0,1 share parent 100; cell 2 has parent 101
+    parents = ((0, 100), (1, 100), (2, 101))
+    scores = np.concatenate([np.full(40, 1.0), np.full(40, 2.0), np.full(300, 5.0)])
+    groups = np.concatenate([np.zeros(40, int), np.ones(40, int), np.full(300, 2)])
+    buf = ScoreBuffer.from_scores(scores, groups, 4000, min_group_size=60, parents=parents)
+    assert buf.n(100) == 80 and buf.n(101) == 300  # scores filed under their parent too
+    assert buf.sorted_for(0, mondrian=True).shape[0] == 80  # cell too small -> parent
+    assert buf.sorted_for(2, mondrian=True).max() == 5.0  # own cell (n=300)
+    assert buf.sorted_for(7, mondrian=True) is buf.sorted_pooled  # unknown -> pooled
+    m = METHODS["calibre"]
+    ms = MethodState.initial(m, LEVELS, scores, np.ones_like(scores), groups, 4000, 60, n_groups=3, parents=parents)
+    iv = ms.intervals(np.zeros(1), np.ones(1), np.array([0]))
+    # 99% needs n >= 99: the 80-score parent cannot certify it -> pooled (380) is used, still finite
+    assert np.isfinite(iv.hi[0, -1])
+
+
 def test_score_buffer_is_fifo_and_capacity_bounded():
     buf = ScoreBuffer.from_scores(np.arange(10.0), np.zeros(10, int), capacity=6, min_group_size=1)
     assert buf.n() == 6 and buf.pooled.tolist() == [4, 5, 6, 7, 8, 9]

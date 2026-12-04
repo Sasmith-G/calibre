@@ -23,7 +23,7 @@ flowchart TB
     FIL --> MAT[Daily matrix: Huber IRLS,<br/>ridge-to-prior, fused notch penalty]
     MAT --> FEAT[Features: carry, issuer EB effect,<br/>age, rating drift, liquidity]
     FEAT --> GBM[GBM residual point model<br/>+ cross-fitted scale model]
-    GBM --> CONF[Normalised Mondrian split conformal<br/>+ per-group ACI]
+    GBM --> CONF[Normalised hierarchical Mondrian conformal<br/>cell -> band -> pooled, + per-cell ACI]
   end
   subgraph SVC["Service - calibre.service"]
     ST[(Immutable EngineState<br/>seq, snapshot, calib, market)]
@@ -55,7 +55,7 @@ sequenceDiagram
   M->>C: yhat, sigma(x)
   C-->>C: issue intervals (prequential)
   F->>F: screen day-t prints (engine-side, no truth)
-  C-->>C: append accepted scores, ACI step per group
+  C-->>C: append accepted scores, ACI step per calibration cell
   F->>S: apply accepted prints, refit matrix -> close t
   Note over M: every 20 days: train on trailing window,<br/>split by time into train / calibration, swap
 ```
@@ -75,9 +75,9 @@ against that day's fitted NSS zero curve *z*. The spread is the inference target
 * *m* is the daily linear **matrix**, the market level. It is linear so it extrapolates under regime shifts (+200bp sector shocks), which trees cannot do.
 * *g* is a gradient-boosted model of the bounded residual: stale-print carry, issuer peer effect, rating drift, liquidity. It uses an L1 loss, so it estimates a conditional median that is robust to heavy tails.
 
-**Uncertainty.** The score is s = |y − ŷ| / σ̂(x). σ̂ is fitted on cross-fitted residuals (folds of whole alternating weeks), so it never sees its own in-sample fit. The quantile q̂ is the ⌈(n+1)(1−α)⌉-th smallest calibration score within the liquidity bucket (Mondrian), with a pooled fallback per level. The interval is ŷ ± q̂·σ̂.
+**Uncertainty.** The score is s = |y − ŷ| / σ̂(x). σ̂ is fitted on cross-fitted residuals (folds of whole alternating weeks), so it never sees its own in-sample fit. Calibration is **hierarchical Mondrian** over 12 cells, rating band (AAA/AA+, AA/AA-, A, BBB) × liquidity bucket. The quantile q̂ is the ⌈(n+1)(1−α)⌉-th smallest score of the most specific group able to certify the level: cell, then rating band, then pooled. The interval is ŷ ± q̂·σ̂.
 
-**Online correction (ACI, per group, level-scaled).** The working level updates as
+**Online correction (ACI, per calibration cell, level-scaled).** The working level updates as
 
   α_{t+1} = α_t + γ_j · Σ_{i∈batch}(α − err_i),  with γ_j = γ·√(α_j(1−α_j))/0.3 and γ = 0.002.
 
@@ -95,7 +95,7 @@ This gives |mean err − α| ≤ (max(α₁, 1−α₁) + γ_j·B)/(γ_j·T) for
 | Curve | NSS with multi-start cold fit and warm start | The NSS objective is non-convex in τ. Warm start costs ~10ms per day |
 | Matrix | Closed-form IRLS on a ~31-dim design | Deterministic, milliseconds per day, no optimiser state |
 | ML | scikit-learn `HistGradientBoostingRegressor` | Native NaN handling (missing carry and peer data are informative), native categoricals, histogram binning is fast on 10⁴–10⁵ rows, deterministic |
-| Calibration | Immutable FIFO `ScoreBuffer` (sorted copies cached) | O(log n) quantiles and p-values; immutability gives free snapshot isolation |
+| Calibration | Immutable FIFO `ScoreBuffer` with a parent map (cell → band → pooled), sorted copies cached | O(log n) quantiles and p-values; immutability gives free snapshot isolation |
 | Per-bond memory | Lazily decayed `(value, last_ordinal)` arrays | O(1) update per print with exact exponential decay in business days |
 | Service state | One frozen `EngineState` reference; copy-on-write writers | Lock-free reads and consistent snapshots; every response carries `state_seq` |
 

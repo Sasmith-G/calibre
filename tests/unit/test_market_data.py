@@ -82,4 +82,4 @@ def test_simulator_is_seed_deterministic():
 
 def test_unknown_scenario_is_rejected():
     with pytest.raises(ValueError):
-        MarketConfig(scenario="nope").spec
+        _ = MarketConfig(scenario="nope").spec

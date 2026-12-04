@@ -54,10 +54,8 @@ class EngineConfig:
 
     # --- conformal ---------------------------------------------------------------
     levels: tuple[float, ...] = (0.5, 0.8, 0.9, 0.95, 0.99)
-    mondrian: bool = True
-    min_group_size: int = 150
+    min_group_size: int = 50  # validated on tuning seeds: see benchmarks/results/validate_conditional_min*.json
     calib_capacity: int = 4000  # sliding window of most recent scores (pooled)
-    aci: bool = True
     aci_gamma: float = 0.002  # per-observation ACI step (backtest batches by day; service per print)
 
     def __post_init__(self) -> None:

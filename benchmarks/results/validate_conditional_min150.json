@@ -1,0 +1,207 @@
+{
+ "tuning_seeds": [
+  1,
+  2,
+  3
+ ],
+ "rows": [
+  {
+   "scenario": "base",
+   "seed": 1,
+   "overall": 0.8992221111642258,
+   "rating": {
+    "AAA/AA+": 0.8998,
+    "AA/AA-": 0.8996,
+    "A": 0.8965,
+    "BBB": 0.8788
+   },
+   "liquidity": {
+    "liquid": 0.8995,
+    "semi": 0.8962,
+    "illiquid": 0.9036
+   },
+   "n_rating": {
+    "AAA/AA+": 12337,
+    "AA/AA-": 7498,
+    "A": 3110,
+    "BBB": 66
+   }
+  },
+  {
+   "scenario": "base",
+   "seed": 2,
+   "overall": 0.8989173327936861,
+   "rating": {
+    "AAA/AA+": 0.8992,
+    "AA/AA-": 0.899,
+    "A": 0.9005,
+    "BBB": 0.8765
+   },
+   "liquidity": {
+    "liquid": 0.8986,
+    "semi": 0.8995,
+    "illiquid": 0.9056
+   },
+   "n_rating": {
+    "AAA/AA+": 10077,
+    "AA/AA-": 6702,
+    "A": 2663,
+    "BBB": 324
+   }
+  },
+  {
+   "scenario": "base",
+   "seed": 3,
+   "overall": 0.8993612633908364,
+   "rating": {
+    "AAA/AA+": 0.8988,
+    "AA/AA-": 0.8993,
+    "A": 0.9018,
+    "BBB": 0.9029
+   },
+   "liquidity": {
+    "liquid": 0.8993,
+    "semi": 0.8968,
+    "illiquid": 0.9144
+   },
+   "n_rating": {
+    "AAA/AA+": 12102,
+    "AA/AA-": 4918,
+    "A": 2688,
+    "BBB": 175
+   }
+  },
+  {
+   "scenario": "fat_tails",
+   "seed": 1,
+   "overall": 0.8983617955068874,
+   "rating": {
+    "AAA/AA+": 0.8992,
+    "AA/AA-": 0.8972,
+    "A": 0.898,
+    "BBB": 0.8939
+   },
+   "liquidity": {
+    "liquid": 0.8985,
+    "semi": 0.8978,
+    "illiquid": 0.8974
+   },
+   "n_rating": {
+    "AAA/AA+": 12338,
+    "AA/AA-": 7502,
+    "A": 3107,
+    "BBB": 66
+   }
+  },
+  {
+   "scenario": "fat_tails",
+   "seed": 2,
+   "overall": 0.898462005463928,
+   "rating": {
+    "AAA/AA+": 0.8996,
+    "AA/AA-": 0.8973,
+    "A": 0.9008,
+    "BBB": 0.8704
+   },
+   "liquidity": {
+    "liquid": 0.8984,
+    "semi": 0.8954,
+    "illiquid": 0.9192
+   },
+   "n_rating": {
+    "AAA/AA+": 10076,
+    "AA/AA-": 6706,
+    "A": 2660,
+    "BBB": 324
+   }
+  },
+  {
+   "scenario": "fat_tails",
+   "seed": 3,
+   "overall": 0.8975906644534983,
+   "rating": {
+    "AAA/AA+": 0.8979,
+    "AA/AA-": 0.8967,
+    "A": 0.9007,
+    "BBB": 0.8523
+   },
+   "liquidity": {
+    "liquid": 0.8978,
+    "semi": 0.8966,
+    "illiquid": 0.8961
+   },
+   "n_rating": {
+    "AAA/AA+": 12096,
+    "AA/AA-": 4929,
+    "A": 2680,
+    "BBB": 176
+   }
+  },
+  {
+   "scenario": "sector_shock",
+   "seed": 1,
+   "overall": 0.8997581519472938,
+   "rating": {
+    "AAA/AA+": 0.8993,
+    "AA/AA-": 0.8998,
+    "A": 0.9022,
+    "BBB": 0.8551
+   },
+   "liquidity": {
+    "liquid": 0.8993,
+    "semi": 0.9029,
+    "illiquid": 0.9022
+   },
+   "n_rating": {
+    "AAA/AA+": 12439,
+    "AA/AA-": 7914,
+    "A": 3560,
+    "BBB": 69
+   }
+  },
+  {
+   "scenario": "sector_shock",
+   "seed": 2,
+   "overall": 0.8979403925369518,
+   "rating": {
+    "AAA/AA+": 0.8991,
+    "AA/AA-": 0.8981,
+    "A": 0.9022,
+    "BBB": 0.832
+   },
+   "liquidity": {
+    "liquid": 0.8986,
+    "semi": 0.8951,
+    "illiquid": 0.8935
+   },
+   "n_rating": {
+    "AAA/AA+": 10156,
+    "AA/AA-": 7082,
+    "A": 3016,
+    "BBB": 381
+   }
+  },
+  {
+   "scenario": "sector_shock",
+   "seed": 3,
+   "overall": 0.8980351805575971,
+   "rating": {
+    "AAA/AA+": 0.8992,
+    "AA/AA-": 0.8959,
+    "A": 0.9005,
+    "BBB": 0.8519
+   },
+   "liquidity": {
+    "liquid": 0.898,
+    "semi": 0.898,
+    "illiquid": 0.9009
+   },
+   "n_rating": {
+    "AAA/AA+": 12114,
+    "AA/AA-": 4997,
+    "A": 3055,
+    "BBB": 243
+   }
+  }
+ ]
+}

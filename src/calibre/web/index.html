@@ -117,8 +117,8 @@
       <div class="lab-grid">
         <div class="panel"><h4>Reliability diagram</h4><p class="muted small">Empirical vs nominal coverage. On the diagonal = calibrated.</p><div id="ch-reliability" class="chart"></div></div>
         <div class="panel"><h4>Rolling 20-day coverage · 90% level</h4><p class="muted small">ACI keeps coverage on target through regime breaks; static calibration drifts.</p><div id="ch-rolling" class="chart"></div></div>
-        <div class="panel"><h4>ACI working miscoverage α · 90% level</h4><p class="muted small">One online tracker per liquidity bucket (nominal 0.10).</p><div id="ch-alpha" class="chart"></div></div>
-        <div class="panel"><h4>Coverage by liquidity bucket</h4><p class="muted small">Mondrian calibration targets each bucket separately.</p><div id="ch-liq" class="chart"></div></div>
+        <div class="panel"><h4>ACI working miscoverage α · 90% level</h4><p class="muted small">One online tracker per rating band × liquidity cell; mean per rating band shown (nominal 0.10).</p><div id="ch-alpha" class="chart"></div></div>
+        <div class="panel"><h4>Coverage by liquidity bucket</h4><p class="muted small">Hierarchical Mondrian calibration: rating band × liquidity cell → band → pooled.</p><div id="ch-liq" class="chart"></div></div>
         <div class="panel"><h4>Conformal p-value histogram</h4><p class="muted small">Flat ≈ calibrated across the whole predictive distribution.</p><div id="ch-pval" class="chart"></div></div>
         <div class="panel"><h4>Live session monitor</h4><p class="muted small">Prints ingested through the API, scored before they update anything.</p><div id="live-monitor" class="muted">No prints ingested in this session yet.</div></div>
         <div class="panel full"><h4>Method comparison</h4><div id="tbl-methods"></div></div>

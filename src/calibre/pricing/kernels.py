@@ -92,7 +92,7 @@ def _solve_monotone_decreasing(price_fn, deriv_fn, target, x0, lo, hi) -> SolveR
     done = ~attainable
     converged = np.zeros(n, dtype=bool)
     it = 0
-    for it in range(1, MAX_NEWTON + 1):
+    for it in range(1, MAX_NEWTON + 1):  # noqa: B007 - `it` is reported after the loop
         active = ~done
         if not active.any():
             break

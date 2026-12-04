@@ -17,7 +17,7 @@ import numpy as np
 from ..inference.config import EngineConfig
 from ..inference.conformal import METHODS, PRIMARY_METHOD
 from ..inference.pipeline import PipelineResult, StreamingPipeline
-from ..inference.state import LIQ_BUCKETS, band_of_notch
+from ..inference.state import BAND_LABELS, LIQ_BUCKETS, band_of_notch
 from ..market.reference import RATING_BANDS
 from ..market.simulator import MarketConfig, SimulationResult, simulate
 from ..pricing.analytics import price_bounds_from_spread, value_from_spread
@@ -199,8 +199,10 @@ def evaluate(sim: SimulationResult, res: PipelineResult, wall_seconds: float | N
         "days": [str(d) for d in days],
         "rolling20_coverage90": {k: [None if not np.isfinite(v) else round(float(v), 4) for v in rolling_mean(dc, 20)]
                                  for k, dc in day_cov.items()},
-        "aci_alpha_90": {lab: [None if not np.isfinite(v) else round(float(v), 5)
-                               for v in res.alpha_path[PRIMARY_METHOD][:, g, j90]] for g, lab in enumerate(LIQ_BUCKETS)},
+        "aci_alpha_90_by_cell": {
+            f"{BAND_LABELS[g // len(LIQ_BUCKETS)]}/{LIQ_BUCKETS[g % len(LIQ_BUCKETS)]}":
+                [None if not np.isfinite(v) else round(float(v), 5) for v in res.alpha_path[PRIMARY_METHOD][:, g, j90]]
+            for g in range(res.alpha_path[PRIMARY_METHOD].shape[1])},
         "shock_window": list(sw) if sw else None,
     }
     report["pvalue_uniformity_calibre"] = pvalue_uniformity(res.pvalue[m])
@@ -218,9 +220,10 @@ def evaluate(sim: SimulationResult, res: PipelineResult, wall_seconds: float | N
     return report
 
 
-def run_backtest(scenario: str = "base", seed: int = 7, cfg: EngineConfig = EngineConfig(),
+def run_backtest(scenario: str = "base", seed: int = 7, cfg: EngineConfig | None = None,
                  market_overrides: dict | None = None, n_days: int = 250, n_issuers: int = 140,
                  value_universe: bool = True) -> tuple[dict, PipelineResult, SimulationResult]:
+    cfg = cfg or EngineConfig()
     t0 = time.perf_counter()
     sim = simulate(MarketConfig(seed=seed, scenario=scenario, n_days=n_days, n_issuers=n_issuers,
                                 overrides=market_overrides or {}))

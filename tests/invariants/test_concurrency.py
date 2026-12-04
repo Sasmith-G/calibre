@@ -30,7 +30,7 @@ def test_snapshot_consistency_under_concurrent_reads_writes_and_retrain(service)
     svc = service
     bonds = [b["bond_id"] for b in svc.universe_summary()[:30]]
     prices = {b: _fair_price(svc, b) for b in bonds}
-    responses, errors, seen = [], [], {}
+    responses, errors = [], []
     stop = threading.Event()
 
     def reader(k):

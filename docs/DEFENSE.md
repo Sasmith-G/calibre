@@ -18,7 +18,7 @@ The brief asks for *mathematically sound* confidence. Bayesian credible interval
 
 **Why normalised scores, Mondrian groups and ACI on top?**
 - **Normalised scores** |y−ŷ|/σ̂(x) make widths adaptive: a liquid AAA gets a tight interval and a 150-day-stale BBB gets a wide one, with the guarantee intact. The interval score improves over constant-width split conformal.
-- **Mondrian** (per liquidity bucket) gives the guarantee *within* "illiquid", which is the population the brief is about.
+- **Hierarchical Mondrian** (rating band × liquidity cells, falling back cell → band → pooled) gives the guarantee *within* a group such as "BBB, illiquid", the population the brief is about. A first version grouped by liquidity only. Its backtests showed BBB 90% coverage of 0.74–0.83: BBB scores were pooled with investment-grade ones, so the pooled quantile was too narrow for them. See BENCHMARKS.md §3 for how the fix was validated on tuning seeds before the final hold-out run.
 - **ACI** handles non-exchangeability. Markets drift, and ACI's bound is deterministic: it holds for *any* sequence, adversarial included. The tests drive it with an adversary that places every outcome just outside the interval, and the bound still holds.
 
 ## 2. Hard questions
@@ -32,11 +32,11 @@ Three defences:
 Ground truth is needed only for *point accuracy against fair value*, which no real dataset can provide for untraded bonds.
 
 **"Coverage is marginal. What about one specific bond?"**
-That is correct, and no method can give per-bond (conditional) coverage without assumptions. We get closer through normalisation (difficulty-adaptive width) and Mondrian groups (bucket-conditional guarantee). We also surface **applicability warnings** (unseen issuer, out-of-range tenor) so a user knows when a point sits outside the training envelope. Coverage by rating band and liquidity bucket is reported in every backtest.
+That is correct, and no method can give per-bond (conditional) coverage without assumptions. We get closer through normalisation (difficulty-adaptive width) and hierarchical Mondrian cells (a guarantee conditional on rating band × liquidity). We also surface **applicability warnings** (unseen issuer, out-of-range tenor) so a user knows when a point sits outside the training envelope. Coverage by rating band and liquidity bucket is reported in every backtest.
 
 **"Why do some 99% intervals come back unbounded?"**
 That is ACI doing its job. When a group has recently missed more than its budget at 99%, the working α crosses zero and the only interval consistent with the guarantee is the whole line. Clipping α would silently void the bound. I made the case rare in two principled ways:
-1. **Per-level pooled fallback.** A Mondrian group with n scores cannot certify α < 1/(n+1), so it uses the pooled quantile at that level instead of returning ∞.
+1. **Per-level hierarchical fallback.** A group with n scores cannot certify α < 1/(n+1), so at that level it walks cell → rating band → pooled instead of returning ∞.
 2. **Level-scaled step γ_j ∝ √(α_j(1−α_j)).** At 99% a miss moves α by (1−α)γ but a hit by only αγ. An unscaled tracker hits zero after a handful of clustered misses.
 
 On tuning seeds this cut unbounded rows about 4× with no change at 90% (`benchmarks/results/tune_aci.json`). Remaining occurrences are explicitly flagged in the API and UI.
@@ -97,4 +97,4 @@ Price is convex and strictly decreasing in yield and spread for non-negative cas
 - **Holiday calendar:** only fixed-date national holidays are pre-loaded; moving festival holidays come via `meta.json`.
 - **Exchangeability** across issuers in the same bucket is assumed for the finite-sample guarantee. Correlated shocks violate it, which is why ACI exists. ACI's guarantee is long-run, not per-day.
 - **Fair-value accuracy** for never-traded bonds in a shocked sector is the weakest number, as it must be: there is no information about them beyond rating, sector and tenor.
-- **Size of the live calibration buffer.** It is capped at 4000 scores per group, which bounds adaptation speed and memory; this is a tunable trade-off.
+- **Size of the live calibration buffer.** It is capped at 4000 scores per group (cell, band and pooled each), which bounds adaptation speed and memory; this is a tunable trade-off.

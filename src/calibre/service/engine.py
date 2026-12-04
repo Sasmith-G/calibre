@@ -29,7 +29,14 @@ from ..evaluation.prequential import prequential_report
 from ..inference.config import EngineConfig
 from ..inference.conformal import METHODS, PRIMARY_METHOD, IntervalSet, MethodState
 from ..inference.pipeline import ModelSnapshot, StreamingPipeline, train_snapshot
-from ..inference.state import CATEGORICAL, FEATURES, LIQ_BUCKETS, MarketState
+from ..inference.state import (
+    CATEGORICAL,
+    FEATURES,
+    LIQ_BUCKETS,
+    N_CALIB_GROUPS,
+    MarketState,
+    calib_group_label,
+)
 from ..inference.universe import StaticRows, Universe, day_ordinal
 from ..market.data import MarketData
 from ..market.reference import NOTCH, RATINGS, SECTOR_CODE, SECTORS, SENIORITIES, SENIORITY_CODE
@@ -99,8 +106,8 @@ def _dt(d) -> dt.date:
 class ValuationService:
     MAX_BATCH = 2000
 
-    def __init__(self, data: MarketData, cfg: EngineConfig = EngineConfig(), keep_history: bool = False):
-        self.cfg = cfg
+    def __init__(self, data: MarketData, cfg: EngineConfig | None = None, keep_history: bool = False):
+        self.cfg = cfg = cfg or EngineConfig()
         self.data = data
         self._lock = threading.Lock()
         self._retrain_lock = threading.Lock()
@@ -163,7 +170,7 @@ class ValuationService:
         now = int(day_ordinal(st.as_of, self.universe.calendar))
         fb = st.market.features(rows, now, action)
         yhat, sigma = st.snapshot.model.predict(fb.X, fb.matrix)
-        iv: IntervalSet = st.calib.intervals(yhat, sigma, fb.liq_bucket)
+        iv: IntervalSet = st.calib.intervals(yhat, sigma, fb.group)
         return fb, yhat, sigma, iv
 
     def _universe_predictions(self, st: EngineState) -> dict:
@@ -202,7 +209,8 @@ class ValuationService:
         for i in range(rows.n):
             if not cb.valid[i]:
                 raise ServiceError(f"{extra[i].get('bond_id', 'bond')} has no remaining cash flows at {settle[i]}", 422)
-            group = int(fb.liq_bucket[i])
+            group = int(fb.group[i])
+            liq = int(fb.liq_bucket[i])
             ivs = []
             for j, lv in enumerate(self.cfg.levels):
                 k = i * L + j
@@ -228,7 +236,7 @@ class ValuationService:
                 "intervals": ivs,
                 "uncertainty": {
                     "sigma_bp": float(sigma[i]), "method": PRIMARY_METHOD,
-                    "calibration_group": LIQ_BUCKETS[group],
+                    "calibration_group": calib_group_label(group),
                     "group_scores": st.calib.buffer.n(group), "pooled_scores": st.calib.buffer.n(),
                     "working_alpha": {f"{lv:g}": float(a) for lv, a in
                                       zip(self.cfg.levels, st.calib.alpha[st.calib.aci_group(np.array([group]))[0]])},
@@ -239,7 +247,7 @@ class ValuationService:
                     "carry_forward_bp": float(fb.carry[i]),
                 },
                 "diagnostics": {
-                    "liquidity_bucket": LIQ_BUCKETS[group],
+                    "liquidity_bucket": LIQ_BUCKETS[liq],
                     "days_since_last_print": _f(fx["age"]),
                     "last_print_residual_bp": _f(fx["carry_resid"]),
                     "issuer_peer_effect_bp": _f(fx["peer_resid"]),
@@ -403,13 +411,13 @@ class ValuationService:
                 y, ok = spread_from_clean(cb, st.curve_params[None, :], np.array([price]))
                 fb = market.features(rows, now, action)
                 yhat, sigma = st.snapshot.model.predict(fb.X, fb.matrix)
-                iv = calib.intervals(yhat, sigma, fb.liq_bucket)
+                iv = calib.intervals(yhat, sigma, fb.group)
                 accepted = bool(market.screen(rows, fb, y, ok, now)[0])
                 covered = [bool(ok[0] and iv.lo[0, j] <= y[0] <= iv.hi[0, j]) for j in range(len(self.cfg.levels))]
                 if accepted:
-                    calib = calib.updated(y - yhat, sigma, fb.liq_bucket, iv, y, self.cfg.aci_gamma)
+                    calib = calib.updated(y - yhat, sigma, fb.group, iv, y, self.cfg.aci_gamma)
                     market.apply_day(rows, y, np.array([size]), now, refit=False)
-                    live.append(LiveRow(fb.X[0].copy(), float(fb.matrix[0]), float(y[0]), int(fb.liq_bucket[0]), now))
+                    live.append(LiveRow(fb.X[0].copy(), float(fb.matrix[0]), float(y[0]), int(fb.group[0]), now))
                     _monitor_add(monitor, int(fb.liq_bucket[0]), covered)
                 results.append({
                     "bond_id": t["bond_id"], "clean_price": price, "observed_spread_bp": _f(y[0]),
@@ -525,9 +533,10 @@ class ValuationService:
             "calib_days": list(s.calib_days), "oof_mae_bp": round(s.model.oof_mae, 3),
             "levels": list(self.cfg.levels), "method": METHODS[PRIMARY_METHOD].description,
             "calibration_scores": {"pooled": st.calib.buffer.n(),
-                                   **{b: st.calib.buffer.n(g) for g, b in enumerate(LIQ_BUCKETS)}},
-            "working_alpha": {b: {f"{lv:g}": float(a) for lv, a in zip(self.cfg.levels, st.calib.alpha[g])}
-                              for g, b in enumerate(LIQ_BUCKETS)},
+                                   **{calib_group_label(g): st.calib.buffer.n(g) for g in range(N_CALIB_GROUPS)}},
+            "working_alpha": {calib_group_label(g): {f"{lv:g}": round(float(a), 5)
+                                                     for lv, a in zip(self.cfg.levels, st.calib.alpha[g])}
+                              for g in range(N_CALIB_GROUPS)},
             "live_prints_ingested": len(st.live_rows), "retrain": self.retrain_status,
             "build_seconds": round(self.build_seconds, 2), "data_source": self.data.source,
             "universe": {"bonds": self.universe.n_bonds, "issuers": self.universe.n_issuers,
@@ -578,7 +587,7 @@ def _future_pay_dates(sch, settle) -> np.ndarray:
 def _history_rows(res) -> dict:
     m = res.accepted & np.isfinite(res.obs.spread_bp)
     cal = res.universe.calendar
-    return {"X": res.X[m], "y": res.obs.spread_bp[m], "matrix": res.matrix[m], "group": res.liq_bucket[m],
+    return {"X": res.X[m], "y": res.obs.spread_bp[m], "matrix": res.matrix[m], "group": res.group[m],
             "ord": day_ordinal(res.days[res.obs.day_idx[m]], cal), "day_idx": res.obs.day_idx[m]}
 
 

@@ -34,7 +34,7 @@ import pandas as pd
 from ..pricing.bond import Bond
 from ..pricing.calendar import BusinessCalendar
 from ..pricing.cashflows import build_batch
-from ..pricing.curve import NSSParams, nss_zero
+from ..pricing.curve import nss_zero
 from ..pricing.daycount import DayCount
 from ..pricing.kernels import price_from_zspread
 from .data import MarketData, format_amortization
@@ -170,7 +170,8 @@ def _beta(notch):
 # --------------------------------------------------------------------------- simulation
 
 
-def simulate(config: MarketConfig = MarketConfig()) -> SimulationResult:
+def simulate(config: MarketConfig | None = None) -> SimulationResult:
+    config = config or MarketConfig()
     spec = config.spec
     rng = np.random.default_rng(config.seed)
     holidays = indian_market_holidays(config.start.year - 1, config.start.year + 40)

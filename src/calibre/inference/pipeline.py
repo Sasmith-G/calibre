@@ -22,13 +22,12 @@ import time
 from dataclasses import dataclass, field
 
 import numpy as np
-import pandas as pd
 
 from ..market.data import MarketData
 from .config import EngineConfig
 from .conformal import METHODS, PRIMARY_METHOD, IntervalMethod, MethodState
 from .models import PointScaleModel, train_point_scale
-from .state import CATEGORICAL, FEATURES, LIQ_BUCKETS, MarketState
+from .state import CALIB_PARENTS, CATEGORICAL, FEATURES, N_CALIB_GROUPS, MarketState
 from .universe import CurveBook, TradeObservations, Universe, day_ordinal
 
 __all__ = ["ModelSnapshot", "PipelineResult", "StreamingPipeline", "train_snapshot"]
@@ -69,7 +68,8 @@ def train_snapshot(
     states = {}
     for name, method in methods.items():
         ms = MethodState.initial(method, cfg.levels, resid, sigma, groups[is_cal],
-                                 cfg.calib_capacity, cfg.min_group_size, n_groups=len(LIQ_BUCKETS))
+                                 cfg.calib_capacity, cfg.min_group_size, n_groups=N_CALIB_GROUPS,
+                                 parents=CALIB_PARENTS)
         if prev_methods is not None and name in prev_methods and method.aci:
             ms = MethodState(ms.method, ms.levels, ms.buffer, prev_methods[name].alpha.copy())
         states[name] = ms
@@ -106,6 +106,7 @@ class PipelineResult:
     matrix: np.ndarray
     carry: np.ndarray
     liq_bucket: np.ndarray
+    group: np.ndarray  # calibration cell used for each print
     notch: np.ndarray
     yhat: np.ndarray
     sigma: np.ndarray
@@ -125,10 +126,10 @@ class PipelineResult:
 
 
 class StreamingPipeline:
-    def __init__(self, data: MarketData, cfg: EngineConfig = EngineConfig(), methods=None,
+    def __init__(self, data: MarketData, cfg: EngineConfig | None = None, methods=None,
                  value_universe_daily: bool = False):
         self.data = data
-        self.cfg = cfg
+        self.cfg = cfg or EngineConfig()
         chosen = list(methods) if methods is not None else list(METHODS)
         self.methods: dict[str, IntervalMethod] = {}
         for m in chosen:
@@ -160,11 +161,12 @@ class StreamingPipeline:
         accepted = np.zeros(N, dtype=bool)
         predicted = np.zeros(N, dtype=bool)
         liq = np.zeros(N, dtype=np.int64)
+        grp = np.zeros(N, dtype=np.int64)
         notch_rec = np.zeros(N, dtype=np.int64)
         snap_id = np.full(N, -1, dtype=np.int64)
         lo = {m: np.full((N, L), np.nan) for m in self.method_names}
         hi = {m: np.full((N, L), np.nan) for m in self.method_names}
-        G = len(LIQ_BUCKETS)
+        G = N_CALIB_GROUPS
         alpha_path = {m: np.full((D, G, L), np.nan) for m in self.method_names}
         bounds = np.searchsorted(obs.day_idx, np.arange(D + 1))
         snapshot: ModelSnapshot | None = None
@@ -188,7 +190,7 @@ class StreamingPipeline:
                 st_u = uni.static_rows(bidx, np.full(bidx.shape[0], days[d]), notch_mat[uni.bond_issuer[bidx], d])
                 fb_u = state.features(st_u, int(ords[d]), action_mat[uni.bond_issuer[bidx], d])
                 yh, sg = snapshot.model.predict(fb_u.X, fb_u.matrix)
-                iv = mstates[PRIMARY_METHOD].intervals(yh, sg, fb_u.liq_bucket)
+                iv = mstates[PRIMARY_METHOD].intervals(yh, sg, fb_u.group)
                 uv["yhat"][bidx, d], uv["sigma"][bidx, d] = yh, sg
                 uv["lo"][bidx, d], uv["hi"][bidx, d] = iv.lo, iv.hi
                 uv["matrix"][bidx, d], uv["carry"][bidx, d] = fb_u.matrix, fb_u.carry
@@ -203,7 +205,7 @@ class StreamingPipeline:
             acc = state.screen(st, fb, y, obs.solvable[idx], int(ords[d]))
             rec_X[idx] = fb.X
             rec["matrix"][idx], rec["carry"][idx] = fb.matrix, fb.carry
-            liq[idx], notch_rec[idx], accepted[idx] = fb.liq_bucket, st.notch, acc
+            liq[idx], grp[idx], notch_rec[idx], accepted[idx] = fb.liq_bucket, fb.group, st.notch, acc
             if snapshot is not None and idx.shape[0]:
                 yh, sg = snapshot.model.predict(fb.X, fb.matrix)
                 rec["yhat"][idx], rec["sigma"][idx] = yh, sg
@@ -211,15 +213,15 @@ class StreamingPipeline:
                 snap_id[idx] = len(snapshots) - 1
                 prim = mstates[PRIMARY_METHOD]
                 rec["pvalue"][idx] = prim.buffer.p_values(
-                    prim.scores(y - yh, sg), fb.liq_bucket, prim.method.mondrian
+                    prim.scores(y - yh, sg), fb.group, prim.method.mondrian
                 )
                 for m, ms in mstates.items():
-                    iv = ms.intervals(yh, sg, fb.liq_bucket)
+                    iv = ms.intervals(yh, sg, fb.group)
                     lo[m][idx], hi[m][idx] = iv.lo, iv.hi
                     ka = np.flatnonzero(acc)
                     sub = type(iv)(iv.lo[ka], iv.hi[ka], iv.q[ka])
                     gamma = ms.method.gamma if ms.method.gamma is not None else cfg.aci_gamma
-                    mstates[m] = ms.updated(y[ka] - yh[ka], sg[ka], fb.liq_bucket[ka], sub, y[ka], gamma)
+                    mstates[m] = ms.updated(y[ka] - yh[ka], sg[ka], fb.group[ka], sub, y[ka], gamma)
             state.apply_day(st.take(np.flatnonzero(acc)), y[acc], obs.size_cr[idx][acc], int(ords[d]))
 
             if d >= cfg.warmup_days and (d - cfg.warmup_days) % cfg.retrain_every == 0:
@@ -227,7 +229,7 @@ class StreamingPipeline:
                 lo_day = max(cfg.burn_in_days, d - cfg.train_window + 1)
                 sel = accepted & (obs.day_idx >= lo_day) & (obs.day_idx <= d)
                 snapshot = train_snapshot(
-                    rec_X[sel], obs.spread_bp[sel], rec["matrix"][sel], liq[sel], ords[obs.day_idx[sel]],
+                    rec_X[sel], obs.spread_bp[sel], rec["matrix"][sel], grp[sel], ords[obs.day_idx[sel]],
                     obs.day_idx[sel], days, d, cfg, self.methods, mstates or None,
                 )
                 snapshots.append(snapshot)
@@ -239,17 +241,7 @@ class StreamingPipeline:
         return PipelineResult(
             universe=uni, curves=curves, obs=obs, state=state, snapshot=snapshot, methods=mstates, cfg=cfg,
             accepted=accepted, predicted=predicted, X=rec_X, matrix=rec["matrix"], carry=rec["carry"],
-            liq_bucket=liq, notch=notch_rec, yhat=rec["yhat"], sigma=rec["sigma"], lo=lo, hi=hi,
+            liq_bucket=liq, group=grp, notch=notch_rec, yhat=rec["yhat"], sigma=rec["sigma"], lo=lo, hi=hi,
             pvalue=rec["pvalue"], snapshot_id=snap_id, alpha_path=alpha_path, snapshots=snapshots,
             universe_valuations=uv, timings=timings,
         )
-
-
-def records_frame(res: PipelineResult) -> pd.DataFrame:
-    """Per-print records as a DataFrame (for reports and debugging)."""
-    return pd.DataFrame({
-        "trade_id": res.obs.trade_id, "day_idx": res.obs.day_idx, "bond_idx": res.obs.bond_idx,
-        "y": res.obs.spread_bp, "accepted": res.accepted, "predicted": res.predicted,
-        "yhat": res.yhat, "sigma": res.sigma, "matrix": res.matrix, "carry": res.carry,
-        "liq_bucket": res.liq_bucket, "notch": res.notch,
-    })
