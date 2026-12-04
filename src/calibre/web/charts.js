@@ -86,11 +86,12 @@ export function points(f, pts, { color, r = 3.2, label } = {}) {
   }
 }
 
-export function bars(f, items, { color, bw = 0.7, label } = {}) {
+export function bars(f, items, { color, bw = 0.7, px, label } = {}) {
   const step = items.length > 1 ? Math.abs(f.x(items[1][0]) - f.x(items[0][0])) : 30;
   for (const it of items) {
-    const [xv, yv] = it;
-    const w = step * bw;
+    const [xv, yv0] = it;
+    const yv = Math.max(yv0, f.y.domain[0]); // clamp to the axis floor: never draw below it
+    const w = px || step * bw;
     const y0 = f.y(Math.max(f.y.domain[0], 0));
     const r = el("rect", { x: f.x(xv) - w / 2, y: Math.min(f.y(yv), y0), width: w, height: Math.abs(y0 - f.y(yv)), fill: it[2] || color, rx: 2 }, f.plot);
     if (label) { r.addEventListener("mousemove", (e) => tip(e, label(it))); r.addEventListener("mouseleave", (e) => tip(e, null)); }

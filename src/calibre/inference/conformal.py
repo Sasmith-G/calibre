@@ -161,6 +161,9 @@ class IntervalSet:
     hi: np.ndarray  # (n, L)
     q: np.ndarray  # (n, L) score quantile used
 
+    def take(self, idx) -> "IntervalSet":
+        return IntervalSet(self.lo[idx], self.hi[idx], self.q[idx])
+
 
 def aci_step(alpha: np.ndarray, nominal: np.ndarray, err: np.ndarray, gamma: float) -> np.ndarray:
     return alpha + gamma * (nominal - err)

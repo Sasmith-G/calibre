@@ -72,6 +72,7 @@ class Universe:
         self.schedules = [self.bonds[b].schedule for b in self.bond_ids]
         self.issuer_name = dict(zip(data.issuers["issuer_id"], data.issuers["name"]))
         self._initial_notch = np.array([NOTCH[r] for r in iss.loc[self.issuer_ids, "rating"]], dtype=np.int64)
+        self._asof_cache: dict = {}
         ra = data.rating_actions.sort_values("date", kind="stable")
         self._actions = [
             (np.datetime64(r.date), self.issuer_pos[r.issuer_id], NOTCH[r.rating])
@@ -88,8 +89,20 @@ class Universe:
         return len(self.issuer_ids)
 
     def notch_asof(self, date) -> tuple[np.ndarray, np.ndarray]:
-        """(issuer notch, business-day ordinal of last rating action or -1) as of ``date``."""
+        """(issuer notch, business-day ordinal of last rating action or -1) as of ``date``.
+
+        Memoised per date (rating actions are immutable); returns read-only arrays."""
         date = np.datetime64(date, "D")
+        hit = self._asof_cache.get(date)
+        if hit is not None:
+            return hit
+        out = self._notch_asof_uncached(date)
+        for a in out:
+            a.setflags(write=False)
+        self._asof_cache[date] = out
+        return out
+
+    def _notch_asof_uncached(self, date) -> tuple[np.ndarray, np.ndarray]:
         notch = self._initial_notch.copy()
         last = np.full(self.n_issuers, -1, dtype=np.int64)
         for d, i, n in self._actions:

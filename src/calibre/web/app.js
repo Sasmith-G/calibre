@@ -277,12 +277,13 @@ async function renderLab() {
   // by liquidity
   const lq = $("#ch-liq");
   const buckets = Object.entries(bt.by_liquidity).filter(([, v]) => v.coverage);
-  const k = frame(lq, { width: 420, height: 260, x: [-0.6, buckets.length - 0.4], y: [0.5, 1], xTicks: [], yFmt: (v) => Math.round(v * 100) + "%", margin: { b: 34 } });
+  const k = frame(lq, { width: 420, height: 260, x: [-0.6, buckets.length - 0.4], y: [0.4, 1], xTicks: [], yFmt: (v) => Math.round(v * 100) + "%", margin: { b: 34 } });
   levels.forEach((lv) => hline(k, lv, { color: pal[3], dash: "2 4", width: 0.8 }));
+  const slot = (k.x(1) - k.x(0)) * 0.16;
   buckets.forEach(([name, v], bi) => {
     levels.forEach((lv, li) => {
       const x = bi + (li - 2) * 0.16;
-      bars(k, [[x, v.coverage[li], pal[0]]], { bw: 0.13, label: () => `${name} · ${pct(lv, 0)}: ${pct(v.coverage[li], 2)} (n=${v.n})` });
+      bars(k, [[x, v.coverage[li], pal[0]]], { px: slot * 0.8, label: () => `${name} · nominal ${pct(lv, 0)}: empirical ${pct(v.coverage[li], 2)} (n=${v.n})` });
     });
     const t = document.createElementNS("http://www.w3.org/2000/svg", "text");
     t.setAttribute("x", k.x(bi)); t.setAttribute("y", k.height - 12); t.setAttribute("text-anchor", "middle"); t.setAttribute("class", "axis"); t.setAttribute("fill", "currentColor"); t.setAttribute("font-size", "11");
@@ -310,6 +311,7 @@ async function renderLab() {
 async function renderCurve() {
   const c = await api("/curve"), pal = palette();
   $("#curve-meta").textContent = `Curve date ${c.curve_date} · ${c.model} · fit RMSE ${c.fit_rmse_bp.toFixed(3)} bp (yield-equivalent)`;
+  c.benchmarks = c.benchmarks.filter((b) => b.ytm_pct !== null && isFinite(b.ytm_pct));
   const zs = c.zero_curve.map((p) => p.zero_pct), bs = c.benchmarks.map((b) => b.ytm_pct);
   const all = zs.concat(bs);
   const f = frame($("#ch-curve"), { width: 900, height: 360, x: [0, 30], y: [Math.min(...all) - 0.15, Math.max(...all) + 0.15], xLabel: "maturity (years)", yLabel: "%", yFmt: (v) => v.toFixed(2) });
@@ -333,6 +335,8 @@ function renderBlotter() {
 // ------------------------------------------------------------------ wiring
 const loaded = {};
 function show(view) {
+  if (!document.getElementById("view-" + view)) view = "desk";
+  if (location.hash.slice(1) !== view) history.replaceState(null, "", "#" + view);
   $$(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
   $$(".view").forEach((v) => v.classList.toggle("hidden", v.id !== "view-" + view));
   const loaders = { lab: renderLab, curve: renderCurve };
@@ -363,6 +367,8 @@ async function main() {
   initPricer().catch((e) => toast(e.message));
   renderBlotter();
   $$(".tabs button").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
+  window.addEventListener("hashchange", () => show(location.hash.slice(1)));
+  show(location.hash.slice(1) || "desk");
   ["#u-search", "#f-sector", "#f-rating", "#f-liq"].forEach((s) => $(s).addEventListener("input", renderUniverse));
   $("#u-table tbody").addEventListener("click", (e) => { const tr = e.target.closest("tr"); if (tr) selectBond(tr.dataset.id); });
   $$("#u-table th[data-k]").forEach((th) => th.addEventListener("click", () => {

@@ -25,6 +25,7 @@ from dataclasses import dataclass, field, replace
 
 import numpy as np
 
+from ..evaluation.prequential import prequential_report
 from ..inference.config import EngineConfig
 from ..inference.conformal import METHODS, PRIMARY_METHOD, IntervalSet, MethodState
 from ..inference.pipeline import ModelSnapshot, StreamingPipeline, train_snapshot
@@ -85,6 +86,10 @@ class EngineState:
     curve_params: np.ndarray
     live_rows: tuple[LiveRow, ...] = ()
     monitor: dict = field(default_factory=dict)
+    # Per-state memo of universe-wide predictions. init=False is essential:
+    # dataclasses.replace() then gives every new state a fresh, empty cache
+    # instead of sharing (and serving) its predecessor's predictions.
+    cache: dict = field(default_factory=dict, init=False, compare=False, repr=False)
 
 
 def _dt(d) -> dt.date:
@@ -109,8 +114,9 @@ class ValuationService:
         self.universe: Universe = res.universe
         self.curves = res.curves
         self.build_seconds = time.perf_counter() - t0
-        self.pipeline_monitor = _prequential_monitor(res)
+        self.pipeline_monitor = prequential_report(res)
         self._history_rows = _history_rows(res)
+        self._meta = [self._static_meta(b) for b in range(self.universe.n_bonds)]
         last = res.days[-1]
         as_of = self.universe.calendar.add_business_days(last, 1)
         self._state = EngineState(
@@ -153,12 +159,33 @@ class ValuationService:
         return np.asarray(out, dtype=np.int64)
 
     # ------------------------------------------------------------------ valuation core
-    def _value_rows(self, st: EngineState, rows: StaticRows, action: np.ndarray, schedules, extra: list[dict],
-                    want_cashflows: bool = False) -> list[dict]:
+    def _predict(self, st: EngineState, rows: StaticRows, action: np.ndarray):
         now = int(day_ordinal(st.as_of, self.universe.calendar))
         fb = st.market.features(rows, now, action)
         yhat, sigma = st.snapshot.model.predict(fb.X, fb.matrix)
         iv: IntervalSet = st.calib.intervals(yhat, sigma, fb.liq_bucket)
+        return fb, yhat, sigma, iv
+
+    def _universe_predictions(self, st: EngineState) -> dict:
+        """All live bonds' features, predictions and intervals for one state,
+        computed once in a single vectorised pass and memoised on the immutable
+        state (so it can never be stale). Concurrent first readers may both
+        compute it; the result is deterministic, so the race is benign."""
+        c = st.cache.get("universe")
+        if c is None:
+            alive = np.flatnonzero(self.universe.bond_maturity > st.as_of)
+            rows, action = self._static_for_bonds(alive, st)
+            fb, yhat, sigma, iv = self._predict(st, rows, action)
+            pos = np.full(self.universe.n_bonds, -1, dtype=np.int64)
+            pos[alive] = np.arange(alive.shape[0])
+            c = {"alive": alive, "pos": pos, "rows": rows, "action": action, "fb": fb, "yhat": yhat,
+                 "sigma": sigma, "iv": iv}
+            st.cache["universe"] = c
+        return c
+
+    def _value_rows(self, st: EngineState, rows: StaticRows, action: np.ndarray, schedules, extra: list[dict],
+                    want_cashflows: bool = False, pred=None) -> list[dict]:
+        fb, yhat, sigma, iv = pred if pred is not None else self._predict(st, rows, action)
         settle = self.universe.calendar.add_business_days(np.full(rows.n, st.as_of), self.data.settlement_lag)
         cb = build_batch(schedules, settle)
         params = np.broadcast_to(st.curve_params, (rows.n, 6))
@@ -236,20 +263,24 @@ class ValuationService:
 
         Conformal coverage is *marginal*; a bond far outside the training
         support is still covered on average but deserves a visible warning.
+        Vectorised: one boolean mask per rule, then a single pass to label.
         """
-        res = []
-        for x in X:
-            reasons = []
-            for f in CATEGORICAL:
-                if int(x[FEATURES.index(f)]) not in snap.categories[f]:
-                    reasons.append(f"{f} not seen in training")
-            for f in ("notch", "log1p_ttm", "log_size", "coupon"):
-                j = FEATURES.index(f)
-                if np.isfinite(snap.feature_lo[j]) and not (snap.feature_lo[j] <= x[j] <= snap.feature_hi[j]):
-                    reasons.append(f"{f} outside training range")
-            if not np.isfinite(x[FEATURES.index("age")]) and not np.isfinite(x[FEATURES.index("peer_resid")]):
-                reasons.append("no trading history for bond or issuer")
-            res.append(reasons)
+        checks: list[tuple[str, np.ndarray]] = []
+        for f in CATEGORICAL:
+            col = X[:, FEATURES.index(f)].astype(np.int64)
+            checks.append((f"{f} not seen in training", ~np.isin(col, list(snap.categories[f]))))
+        for f in ("notch", "log1p_ttm", "log_size", "coupon"):
+            j = FEATURES.index(f)
+            lo, hi = snap.feature_lo[j], snap.feature_hi[j]
+            if np.isfinite(lo):
+                with np.errstate(invalid="ignore"):
+                    checks.append((f"{f} outside training range", (X[:, j] < lo) | (X[:, j] > hi)))
+        checks.append(("no trading history for bond or issuer",
+                       ~np.isfinite(X[:, FEATURES.index("age")]) & ~np.isfinite(X[:, FEATURES.index("peer_resid")])))
+        flagged = np.flatnonzero(np.any(np.column_stack([m for _, m in checks]), axis=1))
+        res: list[list[str]] = [[] for _ in range(X.shape[0])]
+        for i in flagged:
+            res[i] = [msg for msg, m in checks if m[i]]
         return res
 
     # ------------------------------------------------------------------ public API
@@ -260,11 +291,20 @@ class ValuationService:
             raise ServiceError(f"batch too large: {len(bond_ids)} > {self.MAX_BATCH}", 413)
         return self._value_with_state(self._state, bond_ids, cashflows)  # single atomic read
 
-    def _value_with_state(self, st: EngineState, bond_ids: list[str], cashflows: bool = False) -> list[dict]:
+    def _value_with_state(self, st: EngineState, bond_ids: list[str], cashflows: bool = False,
+                          use_cache: bool = True) -> list[dict]:
         bidx = self.bond_index(bond_ids)
+        notch, _ = self.universe.notch_asof(st.as_of)
+        extra = [self._bond_meta(b, notch) for b in bidx]
+        scheds = [self.universe.schedules[b] for b in bidx]
+        if use_cache:
+            u = self._universe_predictions(st)
+            k = u["pos"][bidx]
+            if (k >= 0).all():  # every requested bond is live: serve from the state's memo
+                pred = (u["fb"].take(k), u["yhat"][k], u["sigma"][k], u["iv"].take(k))
+                return self._value_rows(st, u["rows"].take(k), u["action"][k], scheds, extra, cashflows, pred)
         rows, action = self._static_for_bonds(bidx, st)
-        extra = [self._bond_meta(b, st) for b in bidx]
-        return self._value_rows(st, rows, action, [self.universe.schedules[b] for b in bidx], extra, cashflows)
+        return self._value_rows(st, rows, action, scheds, extra, cashflows)
 
     def value_term_sheet(self, ts: TermSheet) -> dict:
         st = self._state
@@ -305,25 +345,24 @@ class ValuationService:
                 "maturity_date": ts.maturity_date.isoformat(), "issue_size_cr": ts.issue_size_cr}
         return self._value_rows(st, rows, np.array([action_v]), [bond.schedule], [meta], want_cashflows=True)[0]
 
-    def _bond_meta(self, b: int, st: EngineState) -> dict:
+    def _static_meta(self, b: int) -> dict:
         r = self.data.bonds.iloc[b]
         iss = self.universe.bond_issuer[b]
-        notch, _ = self.universe.notch_asof(st.as_of)
         return {"bond_id": r["bond_id"], "issuer_id": r["issuer_id"], "issuer_name": self.universe.issuer_name[r["issuer_id"]],
-                "sector": SECTORS[self.universe.issuer_sector[iss]], "rating": RATINGS[notch[iss] - 1],
-                "seniority": r["seniority"], "coupon": float(r["coupon"]), "freq": int(r["freq"]),
-                "day_count": r["day_count"], "maturity_date": str(r["maturity_date"]),
-                "issue_size_cr": float(r["issue_size_cr"]), "amortizing": bool(str(r["amortization"]).strip())}
+                "sector": SECTORS[self.universe.issuer_sector[iss]], "seniority": r["seniority"],
+                "coupon": float(r["coupon"]), "freq": int(r["freq"]), "day_count": r["day_count"],
+                "maturity_date": str(r["maturity_date"]), "issue_size_cr": float(r["issue_size_cr"]),
+                "amortizing": bool(str(r["amortization"]).strip())}
+
+    def _bond_meta(self, b: int, issuer_notch: np.ndarray) -> dict:
+        iss = self.universe.bond_issuer[b]
+        return {**self._meta[b], "rating": RATINGS[issuer_notch[iss] - 1]}
 
     def universe_summary(self) -> list[dict]:
         """Every live bond with its point estimate and 90% interval (one consistent state)."""
         st = self._state
-        alive = np.flatnonzero(self.universe.bond_maturity > st.as_of)
-        rows, action = self._static_for_bonds(alive, st)
-        now = int(day_ordinal(st.as_of, self.universe.calendar))
-        fb = st.market.features(rows, now, action)
-        yhat, sigma = st.snapshot.model.predict(fb.X, fb.matrix)
-        iv = st.calib.intervals(yhat, sigma, fb.liq_bucket)
+        u = self._universe_predictions(st)
+        alive, rows, fb, yhat, iv = u["alive"], u["rows"], u["fb"], u["yhat"], u["iv"]
         j = self.cfg.levels.index(0.9) if 0.9 in self.cfg.levels else 0
         notch, _ = self.universe.notch_asof(st.as_of)
         out = []
@@ -513,8 +552,9 @@ class ValuationService:
             settle = self.data.settle(np.full(len(qd), st.curve_date))
             cb = build_batch([bench[b].schedule for b in qd["bond_id"]], settle)
             ytm = yield_from_price(cb, qd["clean_price"].to_numpy() + cb.accrued).value
-            for b, t, yv in zip(qd["bond_id"], cb.times.max(axis=1), ytm):
-                pts.append({"bond_id": b, "maturity_years": float(t), "ytm_pct": _f(yv * 100)})
+            for b, t, yv, alive in zip(qd["bond_id"], cb.times.max(axis=1), ytm, cb.valid):
+                if alive and np.isfinite(yv):  # matured benchmarks carry no information
+                    pts.append({"bond_id": b, "maturity_years": float(t), "ytm_pct": float(yv * 100)})
         idx = self.curves.index(st.curve_date)
         return {"curve_date": str(st.curve_date), "model": "Nelson-Siegel-Svensson (continuous compounding)",
                 "params": dict(zip(["beta0", "beta1", "beta2", "beta3", "tau1", "tau2"], map(float, st.curve_params))),
@@ -540,48 +580,6 @@ def _history_rows(res) -> dict:
     cal = res.universe.calendar
     return {"X": res.X[m], "y": res.obs.spread_bp[m], "matrix": res.matrix[m], "group": res.liq_bucket[m],
             "ord": day_ordinal(res.days[res.obs.day_idx[m]], cal), "day_idx": res.obs.day_idx[m]}
-
-
-def _prequential_monitor(res) -> dict:
-    """Coverage of realised accepted prints by the intervals issued *before* they
-    printed - computable without any ground truth (what production monitors)."""
-    m = res.predicted & res.accepted & np.isfinite(res.obs.spread_bp)
-    y = res.obs.spread_bp
-    levels = list(res.cfg.levels)
-    out = {"n": int(m.sum()), "levels": levels, "methods": {}, "by_liquidity": {}, "daily": {}}
-    for name in res.lo:
-        hit = (res.lo[name][m] <= y[m, None]) & (y[m, None] <= res.hi[name][m])
-        w = res.hi[name][m] - res.lo[name][m]
-        out["methods"][name] = {"coverage": hit.mean(axis=0).round(4).tolist(),
-                                "median_width_bp": [float(np.median(c[np.isfinite(c)])) if np.isfinite(c).any() else None
-                                                    for c in w.T],
-                                "description": METHODS[name].description}
-    hitp = (res.lo[PRIMARY_METHOD] <= y[:, None]) & (y[:, None] <= res.hi[PRIMARY_METHOD])
-    for g, lab in enumerate(LIQ_BUCKETS):
-        mg = m & (res.liq_bucket == g)
-        out["by_liquidity"][lab] = {"n": int(mg.sum()), "coverage": hitp[mg].mean(axis=0).round(4).tolist() if mg.any() else None}
-    j = levels.index(0.9) if 0.9 in levels else 0
-    D = res.days.shape[0]
-    for name in ("calibre", "mondrian_norm", "gaussian"):
-        if name not in res.lo:
-            continue
-        hit = (res.lo[name][:, j] <= y) & (y <= res.hi[name][:, j])
-        s = np.bincount(res.obs.day_idx[m], weights=hit[m].astype(float), minlength=D)
-        c = np.bincount(res.obs.day_idx[m], minlength=D).astype(float)
-        roll_s = np.convolve(s, np.ones(20), "full")[:D]
-        roll_c = np.convolve(c, np.ones(20), "full")[:D]
-        with np.errstate(invalid="ignore", divide="ignore"):
-            r = np.where(roll_c > 30, roll_s / roll_c, np.nan)
-        out["daily"][name] = [None if not np.isfinite(v) else round(float(v), 4) for v in r]
-    out["days"] = [str(d) for d in res.days]
-    ap = res.alpha_path[PRIMARY_METHOD][:, :, j]
-    out["aci_alpha_90"] = {lab: [None if not np.isfinite(v) else round(float(v), 5) for v in ap[:, g]]
-                           for g, lab in enumerate(LIQ_BUCKETS)}
-    p = res.pvalue[m]
-    p = p[np.isfinite(p)]
-    out["pvalue_hist"] = (np.histogram(p, bins=10, range=(0, 1))[0] / max(p.size, 1)).round(4).tolist()
-    out["snapshots"] = [{"version": s.version, "n_train": s.n_train, "n_calib": s.n_calib} for s in res.snapshots]
-    return out
 
 
 def _empty_live_monitor(levels) -> dict:

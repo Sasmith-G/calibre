@@ -19,7 +19,7 @@ import numpy as np
 
 from ..market.reference import N_NOTCHES, SECTORS
 from .config import EngineConfig
-from .matrix import MATRIX_DIM, fit_matrix, matrix_design
+from .matrix import MATRIX_DIM, fit_matrix, matrix_design, matrix_level
 from .universe import StaticRows
 
 __all__ = ["FEATURES", "CATEGORICAL", "MarketState", "FeatureBlock", "LIQ_BUCKETS", "band_of_notch"]
@@ -45,6 +45,9 @@ class FeatureBlock:
     carry: np.ndarray  # classic "last print + market move" estimate (bp)
     liq_bucket: np.ndarray  # index into LIQ_BUCKETS
     age: np.ndarray
+
+    def take(self, idx) -> "FeatureBlock":
+        return FeatureBlock(self.X[idx], self.matrix[idx], self.carry[idx], self.liq_bucket[idx], self.age[idx])
 
 
 def _decay(val, day, now, hl):
@@ -96,7 +99,7 @@ class MarketState:
         cfg = self.cfg
         n = st.n
         design = matrix_design(st)
-        matrix = design @ self.theta
+        matrix = matrix_level(design, self.theta)
         b = st.bond_idx
         known = b >= 0
         bi = np.where(known, b, 0)
@@ -217,7 +220,7 @@ class MarketState:
             self.n_matrix_fits += 1
         if not st.n:
             return
-        resid = y - matrix_design(st) @ self.theta
+        resid = y - matrix_level(matrix_design(st), self.theta)
         # aggregate to one observation per bond for the carry / peer statistics
         bonds, inv = np.unique(st.bond_idx, return_inverse=True)
         cnt = np.bincount(inv).astype(np.float64)

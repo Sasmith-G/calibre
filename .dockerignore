@@ -1,0 +1,12 @@
+.git
+.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.hypothesis
+reports/runs
+*.egg-info
+.idea
+.vscode
+docs
+benchmarks

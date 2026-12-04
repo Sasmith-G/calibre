@@ -35,7 +35,7 @@ import numpy as np
 from ..market.reference import N_NOTCHES, SECTORS, SENIORITIES
 from .universe import StaticRows
 
-__all__ = ["MATRIX_DIM", "matrix_design", "fit_matrix", "MATRIX_COLUMNS"]
+__all__ = ["MATRIX_DIM", "matrix_design", "matrix_level", "fit_matrix", "MATRIX_COLUMNS"]
 
 _N_SEC = len(SECTORS)
 _N_SEN = len(SENIORITIES)
@@ -69,6 +69,15 @@ def matrix_design(st: StaticRows) -> np.ndarray:
     X[:, _TEN + 2] = st.log_size - np.log(200.0)
     X[rows, _SXN + st.sector] = (st.notch - 5.0) / 5.0
     return X
+
+
+def matrix_level(X: np.ndarray, theta: np.ndarray) -> np.ndarray:
+    """Row-wise ``X @ theta`` that is bitwise independent of batch composition.
+
+    BLAS gemv blocks/vectorises differently depending on the number of rows, so
+    ``X @ theta`` can differ in the last ULP for the same row valued alone vs in
+    a batch. A per-row reduction makes valuations batch-invariant (tested)."""
+    return (X * theta).sum(axis=1)
 
 
 def _penalty(lam_prior: float, lam_smooth: float) -> np.ndarray:

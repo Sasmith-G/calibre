@@ -72,7 +72,21 @@ def default_factory() -> ValuationService:
 
         data = simulate(MarketConfig(seed=int(os.environ.get("CALIBRE_SEED", "7")),
                                      scenario=os.environ.get("CALIBRE_SCENARIO", "sector_shock"))).data
-    return ValuationService(data, EngineConfig())
+    svc = ValuationService(data, EngineConfig())  # the build itself uses every core
+    pin_serving_threads(int(os.environ.get("CALIBRE_SERVING_THREADS", "1")))
+    return svc
+
+
+def pin_serving_threads(n: int = 1) -> None:
+    """Serving scores a handful of rows per request. HistGradientBoosting predicts
+    tree by tree, and each tree call opens an OpenMP parallel region: for one row
+    that fan-out is pure overhead, and under concurrent requests the thread pools
+    contend (measured: throughput flat at 27 rps from 4 to 16 clients). Serving
+    therefore pins OpenMP to ``n`` threads; background retrains then also run
+    narrow, which keeps them from stealing cores from request handling."""
+    from threadpoolctl import threadpool_limits
+
+    threadpool_limits(limits=n, user_api="openmp")
 
 
 def create_app(factory: Callable[[], ValuationService] = default_factory, background: bool = True) -> FastAPI:

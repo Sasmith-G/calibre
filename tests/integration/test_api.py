@@ -122,6 +122,7 @@ def test_monitoring_and_curve(client):
     assert set(mon["backtest_prequential"]["methods"]) >= {"calibre", "gaussian"}
     c = client.get("/api/v1/curve").json()
     assert c["fit_rmse_bp"] < 2.0 and len(c["zero_curve"]) > 20 and len(c["benchmarks"]) >= 6
+    assert all(b["ytm_pct"] is not None and b["maturity_years"] > 0 for b in c["benchmarks"])
 
 
 def test_ui_is_served(client):

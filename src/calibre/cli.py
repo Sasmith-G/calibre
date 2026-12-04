@@ -32,6 +32,8 @@ def _cmd_evaluate(a) -> int:
     from .evaluation.report import console_summary, environment, markdown_summary, write_report
 
     out = Path(a.out)
+    if a.data:
+        return _evaluate_user_data(a, out)
     reports, ok = [], True
     scenarios = [s.strip() for s in a.scenario.split(",") if s.strip()]
     seeds = [int(s) for s in str(a.seed).split(",")]
@@ -46,6 +48,35 @@ def _cmd_evaluate(a) -> int:
     (out / "SUMMARY.md").write_text(markdown_summary(reports))
     print(f"\nreports written to {out.resolve()}")
     print("RESULT:", "PASS - all enforced invariants hold" if ok else "FAIL - see invariants above")
+    return 0 if ok else 1
+
+
+def _evaluate_user_data(a, out: Path) -> int:
+    """Bring-your-own-data: walk-forward + prequential calibration (no ground truth needed)."""
+    from .evaluation.prequential import prequential_report
+    from .evaluation.report import environment
+    from .inference.pipeline import StreamingPipeline
+    from .market.data import MarketData
+
+    data = MarketData.load(a.data)
+    t0 = time.perf_counter()
+    res = StreamingPipeline(data).run()
+    rep = prequential_report(res)
+    rep["environment"] = environment()
+    rep["wall_seconds"] = round(time.perf_counter() - t0, 2)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "prequential.json").write_text(json.dumps(rep, indent=1))
+    lv = rep["levels"]
+    print(f"prequential calibration on {a.data}: {rep['n']} prints scored walk-forward ({rep['wall_seconds']}s)")
+    for name, m in rep["methods"].items():
+        print(f"  {name:<14s} " + " / ".join(f"{c:.3f}" for c in m["coverage"]) + f"   (nominal {' / '.join(map(str, lv))})")
+    for b, m in rep["by_liquidity"].items():
+        if m["coverage"]:
+            print(f"  calibre[{b}] n={m['n']}: " + " / ".join(f"{c:.3f}" for c in m["coverage"]))
+    j = lv.index(0.9) if 0.9 in lv else 0
+    cov = rep["methods"]["calibre"]["coverage"][j]
+    ok = abs(cov - 0.9) <= 0.03
+    print("RESULT:", "PASS" if ok else "FAIL", f"(coverage@90 = {cov:.3f})")
     return 0 if ok else 1
 
 
@@ -102,6 +133,7 @@ def main(argv=None) -> int:
     e.add_argument("--days", type=int, default=250)
     e.add_argument("--issuers", type=int, default=140)
     e.add_argument("--out", default="reports/runs")
+    e.add_argument("--data", default=None, help="evaluate on your own data directory (prequential, no truth needed)")
     e.set_defaults(fn=_cmd_evaluate)
 
     d = sub.add_parser("demo", help="one-command end-to-end run")
@@ -111,7 +143,7 @@ def main(argv=None) -> int:
     d.add_argument("--days", type=int, default=250)
     d.add_argument("--issuers", type=int, default=140)
     d.add_argument("--out", default="reports/runs")
-    d.set_defaults(fn=_cmd_demo)
+    d.set_defaults(fn=_cmd_demo, data=None)
 
     v = sub.add_parser("serve", help="run the API + web UI")
     v.add_argument("--host", default="0.0.0.0")

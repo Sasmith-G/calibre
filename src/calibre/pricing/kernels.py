@@ -38,6 +38,18 @@ MAX_NEWTON = 60
 MAX_BISECT = 200
 
 
+def _rowsum(a: np.ndarray) -> np.ndarray:
+    """Left-to-right row sum, bitwise invariant to right-padding.
+
+    numpy's ``sum`` uses 8-way unrolled pairwise summation whose grouping
+    depends on the row length, so the same bond padded to 9 or to 60 columns
+    can differ in the last ULP. Sequential summation with exact ``x + 0.0 == x``
+    makes a row's result independent of the batch it was padded into."""
+    if a.shape[1] == 0:
+        return np.zeros(a.shape[0])
+    return np.cumsum(a, axis=1)[:, -1]
+
+
 @dataclass(frozen=True)
 class SolveResult:
     value: np.ndarray
@@ -57,17 +69,17 @@ def _z_terms(b: CashflowBatch, zero: np.ndarray, s: np.ndarray):
 def price_from_zspread(b: CashflowBatch, zero: np.ndarray, s) -> np.ndarray:
     """Dirty price per 100 given zero rates (n, m) and spreads (n,)."""
     s = np.broadcast_to(np.asarray(s, dtype=np.float64), (b.n,))
-    return _z_terms(b, zero, s).sum(axis=1)
+    return _rowsum(_z_terms(b, zero, s))
 
 
 def zspread_risk(b: CashflowBatch, zero: np.ndarray, s) -> tuple[np.ndarray, np.ndarray]:
     """(spread duration, spread convexity) - derivatives of log price wrt s."""
     s = np.broadcast_to(np.asarray(s, dtype=np.float64), (b.n,))
     pv = _z_terms(b, zero, s)
-    p = pv.sum(axis=1)
+    p = _rowsum(pv)
     with np.errstate(divide="ignore", invalid="ignore"):
-        dur = (pv * b.times).sum(axis=1) / p
-        cvx = (pv * b.times**2).sum(axis=1) / p
+        dur = _rowsum(pv * b.times) / p
+        cvx = _rowsum(pv * b.times**2) / p
     return dur, cvx
 
 
@@ -100,13 +112,16 @@ def _solve_monotone_decreasing(price_fn, deriv_fn, target, x0, lo, hi) -> SolveR
         a = np.full(n, lo)
         bnd = np.full(n, hi)
         for _ in range(MAX_BISECT):
+            # Each row freezes as soon as ITS bracket is tight, so a row's result
+            # never depends on which other rows share the batch (batch invariance).
+            live = rem & (bnd - a >= 1e-14)
+            if not live.any():
+                break
             mid = 0.5 * (a + bnd)
             pm = price_fn(mid)
             go_right = pm > target  # price too high -> need larger x
-            a = np.where(rem & go_right, mid, a)
-            bnd = np.where(rem & ~go_right, mid, bnd)
-            if np.all((bnd - a)[rem] < 1e-14):
-                break
+            a = np.where(live & go_right, mid, a)
+            bnd = np.where(live & ~go_right, mid, bnd)
         x = np.where(rem, 0.5 * (a + bnd), x)
         p = price_fn(x)
         converged |= rem & (np.abs(p - target) <= 1e-8 * np.maximum(1.0, target))
@@ -122,10 +137,10 @@ def zspread_from_price(
     x0 = np.full(b.n, 0.01) if s0 is None else np.broadcast_to(np.asarray(s0, float), (b.n,))
 
     def price(s):
-        return _z_terms(b, zero, s).sum(axis=1)
+        return _rowsum(_z_terms(b, zero, s))
 
     def deriv(s):
-        return -(_z_terms(b, zero, s) * b.times).sum(axis=1)
+        return -_rowsum(_z_terms(b, zero, s) * b.times)
 
     target = np.where(b.valid, target, np.nan)
     return _solve_monotone_decreasing(price, deriv, target, x0, *SPREAD_BOUNDS)
@@ -144,19 +159,19 @@ def _y_terms(b: CashflowBatch, y: np.ndarray):
 
 def price_from_yield(b: CashflowBatch, y) -> np.ndarray:
     y = np.broadcast_to(np.asarray(y, dtype=np.float64), (b.n,))
-    return _y_terms(b, y)[0].sum(axis=1)
+    return _rowsum(_y_terms(b, y)[0])
 
 
 def yield_risk(b: CashflowBatch, y) -> dict[str, np.ndarray]:
     """Macaulay / modified duration, convexity and DV01 (per 100 face)."""
     y = np.broadcast_to(np.asarray(y, dtype=np.float64), (b.n,))
     pv, f, per, base = _y_terms(b, y)
-    p = pv.sum(axis=1)
+    p = _rowsum(pv)
     one_plus = 1.0 + y / f
     with np.errstate(divide="ignore", invalid="ignore"):
-        mac = (pv * per).sum(axis=1) / f / p
+        mac = _rowsum(pv * per) / f / p
         mod = mac / one_plus
-        cvx = (pv * per * (per + 1)).sum(axis=1) / (f**2 * one_plus**2) / p
+        cvx = _rowsum(pv * per * (per + 1)) / (f**2 * one_plus**2) / p
     return {"dirty": p, "macaulay": mac, "modified": mod, "convexity": cvx, "dv01": mod * p * 1e-4}
 
 
@@ -168,17 +183,17 @@ def yield_from_price(b: CashflowBatch, dirty, y0=None) -> SolveResult:
         # Classic approximation (C + (F-P)/T) / ((F+P)/2) as a starting point.
         T = np.where(b.mask, b.times, 0.0).max(axis=1)
         T = np.where(T > 0, T, 1.0)
-        cpn = np.where(b.mask, b.amounts, 0.0).sum(axis=1)
+        cpn = _rowsum(np.where(b.mask, b.amounts, 0.0))
         x0 = ((cpn - 100.0) / T + (100.0 - target) / T) / ((100.0 + target) / 2.0)
         x0 = np.where(np.isfinite(x0), np.clip(x0, -0.2, 2.0), 0.05)
     else:
         x0 = np.broadcast_to(np.asarray(y0, float), (b.n,))
 
     def price(y):
-        return _y_terms(b, y)[0].sum(axis=1)
+        return _rowsum(_y_terms(b, y)[0])
 
     def deriv(y):
         pv, f, per, base = _y_terms(b, y)
-        return -(pv * per).sum(axis=1) / (f * (1.0 + y / f))
+        return -_rowsum(pv * per) / (f * (1.0 + y / f))
 
     return _solve_monotone_decreasing(price, deriv, target, x0, *YIELD_BOUNDS)
