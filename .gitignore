@@ -9,7 +9,7 @@ dist/
 .coverage
 htmlcov/
 /out/
-/reports/runs/
+/reports/
 .idea/
 .vscode/
 *.log

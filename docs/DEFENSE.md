@@ -61,7 +61,7 @@ Precision under shock rose to about 0.6–0.7, and genuine rejections fell from 
 **"What happens at 10× scale?"**
 See SUBMISSION.md §7. In short:
 - Valuation is O(features) per bond with no per-request training.
-- The bottlenecks are (a) the walk-forward rebuild at startup (GBM fits, about 2.3s × 11), (b) Python-level per-request serialisation, and (c) the single writer lock.
+- The bottlenecks are (a) the walk-forward rebuild at startup (11 snapshot fits, 25–41s measured in total), (b) Python-level per-request serialisation, and (c) the single writer lock.
 - Remedies:
   - persist snapshots instead of rebuilding
   - shard the universe by issuer for writers, since state is per bond/issuer and the matrix is global but daily
@@ -73,7 +73,7 @@ See SUBMISSION.md §7. In short:
 - Deterministic with a fixed seed.
 - One fewer native dependency to pin and hash.
 
-At 10–20k rows the fit is about 1s. This is not the bottleneck.
+At 10–20k rows a single fit takes about 1s (measured in isolation). It is not the serving bottleneck.
 
 **"Why no React?"**
 The UI is about 870 lines of dependency-free HTML, CSS and ES modules with hand-rolled SVG charts. There is no npm, no lockfile and no CDN, so nothing can fail during container build and there is zero front-end supply-chain surface. The 3-minute build budget is spent where it matters.
@@ -96,5 +96,6 @@ Price is convex and strictly decreasing in yield and spread for non-negative cas
 - **Record-date / ex-interest periods** are not modelled.
 - **Holiday calendar:** only fixed-date national holidays are pre-loaded; moving festival holidays come via `meta.json`.
 - **Exchangeability** across issuers in the same bucket is assumed for the finite-sample guarantee. Correlated shocks violate it, which is why ACI exists. ACI's guarantee is long-run, not per-day.
+- **BBB conditional coverage** at 90% is 0.74–0.87 on the hold-out (all other bands 0.896–0.908). Diagnosis: stable BBB bonds cover 0.91–0.95, while bonds with a *recent rating migration* cover about 0.73. Migration events are rare (70–105 prints per run), so neither σ̂ nor the per-cell ACI tracker sees enough of them to learn. Proposed remedies: a migration-aware calibration dimension with an informative prior, or σ̂ trained with up-weighted transition events. I chose not to keep slicing calibration cells, because that cannot fix data scarcity.
 - **Fair-value accuracy** for never-traded bonds in a shocked sector is the weakest number, as it must be: there is no information about them beyond rating, sector and tenor.
 - **Size of the live calibration buffer.** It is capped at 4000 scores per group (cell, band and pooled each), which bounds adaptation speed and memory; this is a tunable trade-off.

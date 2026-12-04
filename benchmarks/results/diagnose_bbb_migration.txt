@@ -1,0 +1,4 @@
+sector_shock seed1: BBB n=69 cov90=0.855 | recently migrated n=0 cov90=nan | stable n=69 cov90=0.855 | median |r|/sigma BBB=0.74 vs all=0.81
+sector_shock seed2: BBB n=381 cov90=0.864 | recently migrated n=105 cov90=0.733 | stable n=276 cov90=0.913 | median |r|/sigma BBB=1.06 vs all=0.78
+base seed1: BBB n=66 cov90=0.879 | recently migrated n=0 cov90=nan | stable n=66 cov90=0.879 | median |r|/sigma BBB=1.04 vs all=0.80
+base seed2: BBB n=324 cov90=0.901 | recently migrated n=73 cov90=0.726 | stable n=251 cov90=0.952 | median |r|/sigma BBB=0.78 vs all=0.77

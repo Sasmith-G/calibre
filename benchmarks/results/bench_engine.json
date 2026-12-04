@@ -14,108 +14,108 @@
   },
   "pricing_kernels": {
     "1000": {
-      "cashflow_batch_build_s": 0.1228,
-      "zspread_solve_s": 0.0106,
-      "zspread_solves_per_s": 94398,
-      "ytm_solve_s": 0.0126,
-      "ytm_solves_per_s": 79133,
+      "cashflow_batch_build_s": 0.1885,
+      "zspread_solve_s": 0.0155,
+      "zspread_solves_per_s": 64483,
+      "ytm_solve_s": 0.015,
+      "ytm_solves_per_s": 66669,
       "newton_iterations": 7,
       "converged": 1.0,
       "max_abs_roundtrip_error_bp": 1.2868830220197358e-06,
       "ytm_converged": 1.0
     },
     "10000": {
-      "cashflow_batch_build_s": 0.1998,
-      "zspread_solve_s": 0.167,
-      "zspread_solves_per_s": 59892,
-      "ytm_solve_s": 0.1909,
-      "ytm_solves_per_s": 52382,
+      "cashflow_batch_build_s": 0.2546,
+      "zspread_solve_s": 0.2381,
+      "zspread_solves_per_s": 41998,
+      "ytm_solve_s": 0.2811,
+      "ytm_solves_per_s": 35575,
       "newton_iterations": 7,
       "converged": 1.0,
       "max_abs_roundtrip_error_bp": 1.7182724687536677e-06,
       "ytm_converged": 1.0
     },
     "100000": {
-      "cashflow_batch_build_s": 0.6034,
-      "zspread_solve_s": 2.9993,
-      "zspread_solves_per_s": 33341,
-      "ytm_solve_s": 3.7849,
-      "ytm_solves_per_s": 26421,
+      "cashflow_batch_build_s": 0.7533,
+      "zspread_solve_s": 4.0071,
+      "zspread_solves_per_s": 24955,
+      "ytm_solve_s": 4.3015,
+      "ytm_solves_per_s": 23248,
       "newton_iterations": 7,
       "converged": 1.0,
       "max_abs_roundtrip_error_bp": 2.5075004225771913e-06,
       "ytm_converged": 1.0
     },
-    "scalar_loop_1000_s": 0.3163,
-    "vectorisation_speedup_1000": 29.8
+    "scalar_loop_1000_s": 0.4366,
+    "vectorisation_speedup_1000": 28.2
   },
   "nss_curve": {
     "warm_start_fit": {
       "n": 60,
-      "p50_ms": 13.081,
-      "p95_ms": 23.497,
-      "p99_ms": 116.111,
-      "mean_ms": 17.434
+      "p50_ms": 19.031,
+      "p95_ms": 30.14,
+      "p99_ms": 129.445,
+      "mean_ms": 22.906
     },
-    "cold_multistart_fit_ms": 141.89
+    "cold_multistart_fit_ms": 240.9
   },
   "service_in_process": {
-    "engine_build_s": 56.9,
+    "engine_build_s": 93.24,
     "universe_bonds": 490,
     "single_valuation": {
       "n": 400,
-      "p50_ms": 1.869,
-      "p95_ms": 3.008,
-      "p99_ms": 3.655,
-      "mean_ms": 2.044
+      "p50_ms": 2.891,
+      "p95_ms": 5.016,
+      "p99_ms": 6.213,
+      "mean_ms": 3.155
     },
     "full_universe_batch": {
       "n": 10,
-      "p50_ms": 260.165,
-      "p95_ms": 305.284,
-      "p99_ms": 309.255,
-      "mean_ms": 265.573,
-      "valuations_per_s": 1883
+      "p50_ms": 415.168,
+      "p95_ms": 477.061,
+      "p99_ms": 483.303,
+      "mean_ms": 413.762,
+      "valuations_per_s": 1180
     },
     "universe_summary": {
       "n": 30,
-      "p50_ms": 2.957,
-      "p95_ms": 4.126,
-      "p99_ms": 4.299,
-      "mean_ms": 3.123
+      "p50_ms": 4.262,
+      "p95_ms": 6.575,
+      "p99_ms": 6.789,
+      "mean_ms": 4.647
     },
     "trade_ingest": {
       "n": 100,
-      "p50_ms": 6.136,
-      "p95_ms": 9.694,
-      "p99_ms": 9.828,
-      "mean_ms": 6.673
+      "p50_ms": 9.996,
+      "p95_ms": 14.171,
+      "p99_ms": 14.826,
+      "mean_ms": 10.422
     },
-    "retrain_blocking_s": 2.41
+    "retrain_blocking_s": 3.86
   },
   "http": {
     "sequential_get_valuation": {
       "n": 300,
-      "p50_ms": 4.603,
-      "p95_ms": 6.549,
-      "p99_ms": 8.156,
-      "mean_ms": 4.857
+      "p50_ms": 7.097,
+      "p95_ms": 10.131,
+      "p99_ms": 12.632,
+      "mean_ms": 7.389
     },
     "concurrent_4_clients": {
       "n": 240,
-      "p50_ms": 20.028,
-      "p95_ms": 32.022,
-      "p99_ms": 39.323,
-      "mean_ms": 21.323,
-      "throughput_rps": 123.5
+      "p50_ms": 30.102,
+      "p95_ms": 46.069,
+      "p99_ms": 55.393,
+      "mean_ms": 31.333,
+      "throughput_rps": 82.1
     },
     "concurrent_16_clients": {
       "n": 960,
-      "p50_ms": 87.626,
-      "p95_ms": 125.277,
-      "p99_ms": 138.429,
-      "mean_ms": 90.418,
-      "throughput_rps": 132.0
+      "p50_ms": 119.009,
+      "p95_ms": 151.486,
+      "p99_ms": 183.206,
+      "mean_ms": 120.12,
+      "throughput_rps": 100.1
     }
   }
 }

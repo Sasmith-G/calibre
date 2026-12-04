@@ -142,6 +142,24 @@ def test_hierarchical_mondrian_falls_back_cell_then_parent_then_pooled():
     assert np.isfinite(iv.hi[0, -1])
 
 
+def test_incremental_sorted_cache_equals_fresh_rebuild():
+    """Appends reuse sorted arrays of untouched groups; the result must be
+    identical to building the buffer from scratch."""
+    rng = np.random.default_rng(5)
+    parents = tuple((g, 100 + g // 3) for g in range(12))
+    buf = ScoreBuffer.from_scores(rng.exponential(size=500), rng.integers(0, 12, 500), 300, 20, parents)
+    for _ in range(60):
+        k = int(rng.integers(1, 4))
+        buf = buf.appended(rng.exponential(size=k), rng.integers(0, 12, k))
+    fresh = ScoreBuffer(buf.capacity, buf.min_group_size, buf.pooled.copy(),
+                        tuple((g, a.copy()) for g, a in buf.groups), parents)
+    assert np.array_equal(buf.sorted_pooled, fresh.sorted_pooled)
+    for g in list(range(12)) + [100, 101, 102, 103]:
+        assert np.array_equal(buf.sorted_for(g, True), fresh.sorted_for(g, True))
+        for chain_a, chain_b in zip(buf.chain_for(g, True), fresh.chain_for(g, True)):
+            assert np.array_equal(chain_a, chain_b)
+
+
 def test_score_buffer_is_fifo_and_capacity_bounded():
     buf = ScoreBuffer.from_scores(np.arange(10.0), np.zeros(10, int), capacity=6, min_group_size=1)
     assert buf.n() == 6 and buf.pooled.tolist() == [4, 5, 6, 7, 8, 9]

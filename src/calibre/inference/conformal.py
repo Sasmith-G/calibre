@@ -75,13 +75,19 @@ class ScoreBuffer:
     pooled: np.ndarray = field(default_factory=lambda: np.zeros(0))
     groups: tuple[tuple[int, np.ndarray], ...] = ()
     parents: tuple[tuple[int, int], ...] = ()
+    # Sorted copies carried over from the predecessor for groups an append did not
+    # touch, so one new print re-sorts 3 buffers (cell, band, pooled), not all 17.
+    _reuse: dict | None = field(default=None, compare=False, repr=False)
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "_sorted_pooled", np.sort(self.pooled))
-        object.__setattr__(self, "_sorted_groups", {g: np.sort(a) for g, a in self.groups})
+        reuse = self._reuse or {}
+        object.__setattr__(self, "_sorted_pooled", reuse["pooled"] if "pooled" in reuse else np.sort(self.pooled))
+        sg = {g: (reuse[g] if g in reuse else np.sort(a)) for g, a in self.groups}
+        object.__setattr__(self, "_sorted_groups", sg)
         object.__setattr__(self, "_group_raw", dict(self.groups))
         object.__setattr__(self, "_parent", dict(self.parents))
-        for a in (self.pooled, *(a for _, a in self.groups)):
+        object.__setattr__(self, "_reuse", None)  # do not retain references past construction
+        for a in (self.pooled, *(a for _, a in self.groups), self._sorted_pooled, *sg.values()):
             a.setflags(write=False)
 
     @classmethod
@@ -132,12 +138,19 @@ class ScoreBuffer:
         scores, groups = scores[keep], groups[keep]
         pooled = np.concatenate([self.pooled, scores])[-self.capacity :]
         gd = {g: a for g, a in self.groups}
+        touched: set[int] = set()
         for g in np.unique(groups):
             sel = scores[groups == g]
             for gid in self._chain_ids(int(g)):  # file under the cell and its parent
                 gd[gid] = np.concatenate([gd.get(gid, np.zeros(0)), sel])[-self.capacity :]
+                touched.add(gid)
+        reuse = {g: a for g, a in self._sorted_groups.items() if g not in touched}
+        if scores.shape[0] == 0:
+            reuse["pooled"] = self._sorted_pooled
+        # untouched raw arrays are already read-only and never mutated: share them
         return ScoreBuffer(self.capacity, self.min_group_size, pooled.copy(),
-                           tuple(sorted((g, a.copy()) for g, a in gd.items())), self.parents)
+                           tuple(sorted((g, a.copy() if g in touched else a) for g, a in gd.items())),
+                           self.parents, _reuse=reuse)
 
     def p_values(self, scores: np.ndarray, groups: np.ndarray, mondrian: bool) -> np.ndarray:
         """Conformal p-values (#{s_i >= s} + 1) / (n + 1); super-uniform under exchangeability."""

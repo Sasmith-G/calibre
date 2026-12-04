@@ -102,12 +102,15 @@ def bench_curve(sim) -> dict:
 def bench_service(sim) -> dict:
     from calibre.service.engine import ValuationService
 
-    from calibre.service.api import pin_serving_threads
-
     t0 = time.perf_counter()
     svc = ValuationService(sim.data)
     build = time.perf_counter() - t0
-    pin_serving_threads(1)  # measure the production serving configuration
+    try:  # measure the production serving configuration (absent in pre-optimisation commits)
+        from calibre.service.api import pin_serving_threads
+
+        pin_serving_threads(1)
+    except ImportError:
+        pass
     ids = [b["bond_id"] for b in svc.universe_summary()]
     rng = np.random.default_rng(1)
     single = []

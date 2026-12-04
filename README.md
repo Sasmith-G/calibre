@@ -11,7 +11,7 @@ CALIBRE prices corporate bonds that rarely or never trade. For every bond it ret
 Spread intervals map to price and yield intervals with **exactly** the same coverage, because price is strictly monotone in spread.
 
 ```
-make run        # build the container and run the end-to-end demo  (~1.5–2.5 min total)
+make run        # build the container and run the end-to-end demo  (~2–2.5 min with a cold build; ~1–1.5 min cached; see docs/BENCHMARKS.md §7)
 ```
 
 <details><summary>No <code>make</code> (e.g. Windows)?</summary>
@@ -45,7 +45,7 @@ Reports go to `reports/runs/*.json` and `SUMMARY.md` inside the container. Use `
 | Command | Purpose |
 |---|---|
 | `make serve` | API + web UI at **http://localhost:8000** (`/docs` for OpenAPI) |
-| `make test` | Full test suite in a container: unit, property-based, invariant, adversarial, integration and concurrency (~150 tests) |
+| `make test` | Full test suite in a container: unit, property-based, invariant, adversarial, integration and concurrency (151 tests) |
 | `make evaluate` | All scenarios × out-of-sample seeds 101–103 |
 | `make bench` | Latency and throughput benchmarks (`benchmarks/results/bench_engine.json`) |
 | `docker run --rm -v $PWD/mydata:/data calibre:1.0.0 evaluate --data /data` | **Bring your own data:** walk-forward prequential calibration on your CSVs (schema in [docs/API.md](docs/API.md)) |
@@ -93,6 +93,10 @@ Details, diagrams and the maths are in **[docs/ARCHITECTURE.md](docs/ARCHITECTUR
 ```
 
 ## The web UI
+
+![Valuation Desk: an illiquid bond 128 days since its last print, with nested calibrated intervals, decomposition, risk and evidence](docs/img/desk.png)
+
+![Calibration Lab: reliability diagram, rolling coverage through the sector shock, ACI trackers, p-value histogram, method comparison](docs/img/lab.png)
 
 | View | What it shows |
 |---|---|

@@ -92,7 +92,7 @@ This gives |mean err − α| ≤ (max(α₁, 1−α₁) + γ_j·B)/(γ_j·T) for
 | Dates | `numpy.datetime64[D]` + `busday_offset` calendars | Vectorised day counts and rolls; no per-row Python `date` math in hot paths |
 | Cash flows | Dense padded `(n, m)` arrays + mask (`CashflowBatch`) | One Newton iteration for 100k bonds is ~5 numpy ops; padding waste is small (m ≤ 60) |
 | Solvers | Safeguarded Newton + vectorised bisection fallback | Price is convex and monotone in yield/spread, so Newton converges globally. Bisection makes the solver *total*: it returns a root or NaN, never hangs or raises |
-| Curve | NSS with multi-start cold fit and warm start | The NSS objective is non-convex in τ. Warm start costs ~10ms per day |
+| Curve | NSS with multi-start cold fit and warm start | The NSS objective is non-convex in τ. Warm start costs ~20ms per day (measured p50) |
 | Matrix | Closed-form IRLS on a ~31-dim design | Deterministic, milliseconds per day, no optimiser state |
 | ML | scikit-learn `HistGradientBoostingRegressor` | Native NaN handling (missing carry and peer data are informative), native categoricals, histogram binning is fast on 10⁴–10⁵ rows, deterministic |
 | Calibration | Immutable FIFO `ScoreBuffer` with a parent map (cell → band → pooled), sorted copies cached | O(log n) quantiles and p-values; immutability gives free snapshot isolation |

@@ -1,0 +1,121 @@
+{
+  "environment": {
+    "python": "3.11.9",
+    "platform": "Windows-10-10.0.26200-SP0",
+    "machine": "AMD64",
+    "cpu_count": 16,
+    "numpy": "2.1.3",
+    "scipy": "1.14.1",
+    "scikit_learn": "1.5.2"
+  },
+  "dataset": {
+    "bonds": 490,
+    "prints": 28940
+  },
+  "pricing_kernels": {
+    "1000": {
+      "cashflow_batch_build_s": 0.165,
+      "zspread_solve_s": 0.0138,
+      "zspread_solves_per_s": 72399,
+      "ytm_solve_s": 0.0127,
+      "ytm_solves_per_s": 78467,
+      "newton_iterations": 7,
+      "converged": 1.0,
+      "max_abs_roundtrip_error_bp": 1.2868830220197358e-06,
+      "ytm_converged": 1.0
+    },
+    "10000": {
+      "cashflow_batch_build_s": 0.2839,
+      "zspread_solve_s": 0.2483,
+      "zspread_solves_per_s": 40276,
+      "ytm_solve_s": 0.2842,
+      "ytm_solves_per_s": 35192,
+      "newton_iterations": 7,
+      "converged": 1.0,
+      "max_abs_roundtrip_error_bp": 1.7182724687536677e-06,
+      "ytm_converged": 1.0
+    },
+    "100000": {
+      "cashflow_batch_build_s": 0.6938,
+      "zspread_solve_s": 2.9533,
+      "zspread_solves_per_s": 33861,
+      "ytm_solve_s": 3.3062,
+      "ytm_solves_per_s": 30246,
+      "newton_iterations": 7,
+      "converged": 1.0,
+      "max_abs_roundtrip_error_bp": 2.5075004225771913e-06,
+      "ytm_converged": 1.0
+    },
+    "scalar_loop_1000_s": 0.3118,
+    "vectorisation_speedup_1000": 22.6
+  },
+  "nss_curve": {
+    "warm_start_fit": {
+      "n": 60,
+      "p50_ms": 18.104,
+      "p95_ms": 35.408,
+      "p99_ms": 114.666,
+      "mean_ms": 23.301
+    },
+    "cold_multistart_fit_ms": 207.33
+  },
+  "service_in_process": {
+    "engine_build_s": 86.8,
+    "universe_bonds": 490,
+    "single_valuation": {
+      "n": 400,
+      "p50_ms": 28.44,
+      "p95_ms": 36.682,
+      "p99_ms": 49.975,
+      "mean_ms": 30.024
+    },
+    "full_universe_batch": {
+      "n": 10,
+      "p50_ms": 968.837,
+      "p95_ms": 1083.419,
+      "p99_ms": 1094.697,
+      "mean_ms": 981.92,
+      "valuations_per_s": 506
+    },
+    "universe_summary": {
+      "n": 30,
+      "p50_ms": 37.998,
+      "p95_ms": 49.452,
+      "p99_ms": 81.405,
+      "mean_ms": 39.939
+    },
+    "trade_ingest": {
+      "n": 100,
+      "p50_ms": 27.97,
+      "p95_ms": 40.638,
+      "p99_ms": 45.838,
+      "mean_ms": 28.994
+    },
+    "retrain_blocking_s": 6.46
+  },
+  "http": {
+    "sequential_get_valuation": {
+      "n": 300,
+      "p50_ms": 32.106,
+      "p95_ms": 39.729,
+      "p99_ms": 45.225,
+      "mean_ms": 33.276
+    },
+    "concurrent_4_clients": {
+      "n": 240,
+      "p50_ms": 158.131,
+      "p95_ms": 229.044,
+      "p99_ms": 299.016,
+      "mean_ms": 165.676,
+      "throughput_rps": 21.9
+    },
+    "concurrent_16_clients": {
+      "n": 960,
+      "p50_ms": 742.218,
+      "p95_ms": 865.142,
+      "p99_ms": 912.035,
+      "mean_ms": 749.945,
+      "throughput_rps": 20.2
+    }
+  }
+}
