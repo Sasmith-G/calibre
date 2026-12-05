@@ -1,7 +1,7 @@
 # Problem 2 – Illiquid Asset Valuation & Uncertainty Calibration: **CALIBRE**
 
-**Candidate Name:** _[Full Name]_
-**Institution & Roll Identifier:** _[College Name | Roll Number]_
+**Candidate Name:** Sasmith Goduguluri
+**Institution & Roll Identifier:** Vellore Institute of Technology, Chennai | 23BPS1074
 **GitHub Repository Link:** https://github.com/Sasmith-G/calibre
 **Target Commit Hash:** _[SHA]_
 
