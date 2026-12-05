@@ -3,7 +3,7 @@
 **Candidate Name:** Sasmith Goduguluri
 **Institution & Roll Identifier:** Vellore Institute of Technology, Chennai | 23BPS1074
 **GitHub Repository Link:** https://github.com/Sasmith-G/calibre
-**Target Commit Hash:** _[SHA]_
+**Target Commit Hash:** `99b91d7f563e1ec347331f22aeec104c88e26f05` (content-complete commit; the only later commit records this hash)
 
 ## 1. Problem Definition
 Most Indian corporate bonds rarely trade, yet they must be marked daily. Fair value must be inferred from sparse, noisy, sometimes erroneous prints of *other* bonds, and the uncertainty must be **honest**: a 90% interval should contain the next genuine print about 90% of the time, including for illiquid bonds and through regime breaks.
