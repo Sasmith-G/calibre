@@ -2,7 +2,7 @@
 
 **Candidate Name:** _[Full Name]_
 **Institution & Roll Identifier:** _[College Name | Roll Number]_
-**GitHub Repository Link:** _[URL]_
+**GitHub Repository Link:** https://github.com/Sasmith-G/calibre
 **Target Commit Hash:** _[SHA]_
 
 ## 1. Problem Definition
